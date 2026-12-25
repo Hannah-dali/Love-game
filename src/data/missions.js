@@ -153,7 +153,7 @@ export function extras(loc, ctx) {
     hannah_cinta: SPOTS.facultad.farolIzq + 45,
     matias_laurel: SPOTS.plaza_costanera.bancoIzq + 40,
     hannah_vestido: SPOTS.plaza_costanera.glorieta - 60,
-    matias_sandalias: SPOTS.plaza_costanera.fuente + 130,
+    matias_sandalias: SPOTS.plaza_costanera.inicio + 470,
     hannah_diadema: SPOTS.plaza_costanera.bancoDer - 130,
   };
 

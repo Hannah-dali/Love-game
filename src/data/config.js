@@ -152,7 +152,7 @@ export const CONFIG = {
         nombre: 'Sandalias griegas de Matías',
         src: 'assets/items/griego/matias_sandalias.png',
         loc: 'plaza_costanera',
-        pista: 'En el Parque / Plaza Costanera, cerca de la fuente.',
+        pista: 'En el Parque / Plaza Costanera, cerca de la entrada.',
       },
     ],
     hannah: [
