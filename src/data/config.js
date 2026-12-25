@@ -151,8 +151,8 @@ export const CONFIG = {
         owner: 'matias',
         nombre: 'Sandalias griegas de Matías',
         src: 'assets/items/griego/matias_sandalias.png',
-        loc: 'barrio',
-        pista: 'En la Calle del Barrio (Misión 3), junto al banco.',
+        loc: 'plaza_costanera',
+        pista: 'En el Parque / Plaza Costanera, cerca de la fuente.',
       },
     ],
     hannah: [
@@ -180,8 +180,8 @@ export const CONFIG = {
         owner: 'hannah',
         nombre: 'Diadema dorada de hojas de Hannah',
         src: 'assets/items/griego/hannah_diadema.png',
-        loc: 'barrio',
-        pista: 'En la Calle del Barrio (Misión 3), bajo el farol encendido.',
+        loc: 'plaza_costanera',
+        pista: 'En el Parque / Plaza Costanera, cerca del banco derecho.',
       },
       {
         id: 'hannah_sandalias',
