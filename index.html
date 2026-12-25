@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e1a2d" />
+  <title>Crónica de Matías y Hannah</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Pantalla de carga inicial -->
+  <div id="loading" role="status" aria-live="polite">
+    <div class="load-card">
+      <strong>Crónica de Matías &amp; Hannah</strong>
+      <span>Cargando escenarios y sprites en alta nitidez…</span>
+      <div class="load-bar"><i></i></div>
+    </div>
+  </div>
+
+  <!-- Marco principal 16:9 HD (1280×720 lógico + devicePixelRatio) -->
+  <main id="app">
+    <header id="hud" hidden aria-label="Estado de la partida"></header>
+
+    <div id="stage-wrap">
+      <canvas id="stage" width="1280" height="720" aria-label="Escenario del juego"></canvas>
+
+      <!-- Nodos interactivos del mapa urbano -->
+      <div id="map-layer" hidden></div>
+
+      <!-- Objetivo / pista activa -->
+      <div id="objective" hidden></div>
+
+      <!-- Checklist visible y botones explícitos del vestuario griego (Misión 7) -->
+      <aside id="greek-widget" hidden aria-label="Progreso de vestuario de dioses griegos"></aside>
+
+      <!-- Indicador flotante de interacción en escena -->
+      <div id="prompt" hidden></div>
+
+      <!-- Botón rápido para volver al mapa desde una escena -->
+      <button id="btn-mapa" type="button" hidden title="Volver al mapa urbano">🗺 Mapa</button>
+
+      <!-- Controles táctiles para celular / tablet -->
+      <div id="touch" hidden aria-label="Controles táctiles">
+        <div class="touch-dpad">
+          <button id="t-left" type="button" aria-label="Caminar a la izquierda">◀</button>
+          <button id="t-right" type="button" aria-label="Caminar a la derecha">▶</button>
+        </div>
+        <button id="t-act" type="button" aria-label="Acción o interactuar">E</button>
+      </div>
+
+      <!-- Pantalla de título -->
+      <section id="title-screen" hidden></section>
+
+      <!-- Caja de diálogo y decisiones -->
+      <section id="dialog" hidden aria-live="polite">
+        <div class="dlg-box">
+          <div class="dlg-portrait"><img alt="Retrato" /></div>
+          <div class="dlg-body">
+            <div class="dlg-name"></div>
+            <div class="dlg-text"></div>
+            <div class="dlg-choices"></div>
+          </div>
+          <div class="dlg-next" hidden>▼</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Contenedor de modales (inventario, álbum, teléfono, puzzle, escritorio de carta, minijuegos, menú) -->
+    <div id="modal-root"></div>
+
+    <!-- Notificaciones suaves -->
+    <div id="toasts" aria-live="polite"></div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

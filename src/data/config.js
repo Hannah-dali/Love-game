@@ -1,0 +1,205 @@
+// ============================================================================
+// Mapeo central de assets (sin romper rutas reales en disco)
+// Claves lógicas pedidas:
+// - Fondos: mapa, el_atardecer, facultad, plaza_costanera, calle_noche, kiosco, hogar, refugio
+// - Sprites: matias_casual, hannah_casual, matias_dios_griego, hannah_diosa_griega, gato_suki
+// - Ítems: celular, foto_polaroid, apuntes_tp, mate, manta_picnic, carta,
+//          ropa_matias, ropa_hannah, sobres_negros, anillo, chipitas,
+//          chocolates, muebles_mudanza, camion_fletes, kit_suki
+// ============================================================================
+
+export const CONFIG = {
+  titulo: 'Crónica de Matías y Hannah',
+
+  logicalWidth: 1280,
+  logicalHeight: 720,
+  groundY: 636,
+
+  fondos: {
+    mapa: 'assets/fondos/fondo_mapa.jpeg',
+    el_atardecer: 'assets/fondos/El_atardecer.jpeg',
+    facultad: 'assets/fondos/Universidad.png',
+    plaza_costanera: 'assets/fondos/Parque Pixelado al Atardecer.png',
+    plaza_picnic: 'assets/fondos/Pincinc.png',
+    atardecer_neon: 'assets/fondos/Atardecer pixel art sobre ciudad neón.png',
+    calle_barrio_opcional: 'assets/fondos/Calle_barrio.png',
+    calle_noche: 'assets/fondos/Calle_noche.jpeg',
+    kiosco: 'assets/fondos/Kiosco.jpeg',
+    hogar: 'assets/fondos/Hogar.jpeg',
+    refugio: 'assets/fondos/refugio.jpeg',
+    // Fotos reales para visor de cámara y Polaroid
+    atardecer_foto: 'assets/fondos/atardecer_base.jpg',
+    crepusculo_foto: 'assets/fondos/crepusculo.jpg',
+    delDia: (fecha) => `assets/fondos/atardecer_${fecha}.jpg`,
+  },
+
+  fotos: {
+    anillo: 'assets/fotos/anillo_referencia.jpg',
+    suki: 'assets/gato/suki_retrato.png',
+  },
+
+  sprites: {
+    matias_casual: 'assets/sprites/matias.png',
+    hannah_casual: 'assets/sprites/hannah.png',
+    matias_dios_griego: 'assets/sprites/matias_griego.png',
+    hannah_diosa_griega: 'assets/sprites/hannah_griego.png',
+    matias_gala: 'assets/sprites/matias_gala.png',
+    hannah_gala: 'assets/sprites/hannah_gala.png',
+    gato_suki: 'assets/sprites/suki.png',
+    npcs: 'assets/sprites/NPCS.png',
+  },
+
+  retratos: {
+    carpeta: 'assets/retratos/',
+    matias: ['neutral', 'feliz', 'risa', 'sorpresa', 'nervioso', 'enojo', 'guino', 'calma', 'griego', 'gala'],
+    hannah: ['neutral', 'guino', 'risa', 'sorpresa', 'duda', 'feliz', 'enojada', 'complice', 'triste', 'griego', 'gala'],
+    suki: 'assets/retratos/suki.png',
+    ramon: 'assets/retratos/ramon.png',
+  },
+
+  // Sprites recortados reales de todas las hojas de ítems, muebles, HUD y pareja
+  itemsReales: {
+    celular: 'assets/items/recortes/celular.png',
+    foto_polaroid: 'assets/items/recortes/foto_polaroid.png',
+    hoja_tp: 'assets/items/recortes/hoja_tp.png',
+    cuaderno_apuntes: 'assets/items/recortes/cuaderno_apuntes.png',
+    lapicera: 'assets/items/recortes/lapicera.png',
+    agenda_contacto: 'assets/items/recortes/agenda_contacto.png',
+    mapa_doblado: 'assets/items/recortes/mapa_doblado.png',
+    cartel_40c: 'assets/items/recortes/cartel_40c.png',
+    manta_picnic: 'assets/items/recortes/manta_doblada.png',
+    manta_extendida: 'assets/items/recortes/manta_extendida.png',
+    mate: 'assets/items/recortes/mate_termo.png',
+    papel_blanco: 'assets/items/recortes/papel_blanco.png',
+    carta: 'assets/items/recortes/sobre_lacre.png',
+    chipitas: 'assets/items/recortes/chipitas.png',
+    chocolates: 'assets/items/recortes/choco_leche.png',
+    choco_amargo: 'assets/items/recortes/choco_amargo.png',
+    bombones_licor: 'assets/items/recortes/bombones_licor.png',
+    camion_fletes: 'assets/items/recortes/camion_fletes.png',
+    cama: 'assets/items/recortes/cama.png',
+    mesa: 'assets/items/recortes/mesa.png',
+    lampara: 'assets/items/recortes/lampara.png',
+    cuadro: 'assets/items/recortes/cuadro.png',
+    cajas_planta: 'assets/items/recortes/cajas_planta.png',
+    escritorio: 'assets/items/recortes/escritorio.png',
+    suki_camita: 'assets/items/recortes/suki_camita.png',
+    suki_comedero: 'assets/items/recortes/suki_comedero.png',
+    suki_agua: 'assets/items/recortes/suki_agua.png',
+    don_ramon_idle: 'assets/items/recortes/don_ramon_idle.png',
+    pareja_mano: 'assets/items/recortes/pareja_mano.png',
+    pareja_acercamiento: 'assets/items/recortes/pareja_acercamiento.png',
+    pareja_beso: 'assets/items/recortes/pareja_beso.png',
+    pareja_sentados_mano: 'assets/items/recortes/pareja_sentados_mano.png',
+    pareja_sentados_abrazo: 'assets/items/recortes/pareja_sentados_abrazo.png',
+    // De "Distintos elementos .png"
+    anillo: 'assets/items/anillo_sprite.png',
+    anillo_corazon: 'assets/items/anillo_corazon.png',
+    sobres_negros: 'assets/items/sobre_cerrado.png',
+    sobre_abierto: 'assets/items/sobre_abierto.png',
+    corazon_lleno: 'assets/items/corazon_lleno.png',
+    corazon_medio: 'assets/items/corazon_medio.png',
+    corazon_vacio: 'assets/items/corazon_vacio.png',
+    corazon_roto: 'assets/items/corazon_roto.png',
+    rosa_azul: 'assets/items/rosa_azul.png',
+    rosa_blanca: 'assets/items/rosa_blanca.png',
+    frasco_amor: 'assets/items/frasco_amor.png',
+    dije_corazon: 'assets/items/dije_corazon.png',
+    // Iconos HUD reales
+    hud_bag: 'assets/items/recortes/hud_bag.png',
+    hud_album: 'assets/items/recortes/hud_album.png',
+    hud_phone: 'assets/items/recortes/hud_phone.png',
+    hud_puzzle: 'assets/items/recortes/hud_puzzle.png',
+    hud_sound_on: 'assets/items/recortes/hud_sound_on.png',
+    hud_sound_off: 'assets/items/recortes/hud_sound_off.png',
+    hud_gear: 'assets/items/recortes/hud_gear.png',
+  },
+
+  // Prendas de ropa_matias (4) y ropa_hannah (4) — TODAS en locaciones 100% accesibles en Misión 7
+  vestuarioGriego: {
+    matias: [
+      {
+        id: 'matias_tunica',
+        group: 'ropa_matias',
+        owner: 'matias',
+        nombre: 'Túnica y capa azul de Matías',
+        src: 'assets/items/griego/matias_tunica.png',
+        loc: 'el_atardecer',
+        pista: 'En El Atardecer (Misión 1), junto al arco izquierdo.',
+      },
+      {
+        id: 'matias_faja',
+        group: 'ropa_matias',
+        owner: 'matias',
+        nombre: 'Faja olímpica azul y dorada',
+        src: 'assets/items/griego/matias_faja.png',
+        loc: 'facultad',
+        pista: 'En la Facultad (Misión 2), cerca del banco derecho.',
+      },
+      {
+        id: 'matias_laurel',
+        group: 'ropa_matias',
+        owner: 'matias',
+        nombre: 'Corona de laurel de Matías',
+        src: 'assets/items/griego/matias_laurel.png',
+        loc: 'plaza_costanera',
+        pista: 'Acá mismo en el Parque / Plaza Costanera (izquierda).',
+      },
+      {
+        id: 'matias_sandalias',
+        group: 'ropa_matias',
+        owner: 'matias',
+        nombre: 'Sandalias griegas de Matías',
+        src: 'assets/items/griego/matias_sandalias.png',
+        loc: 'barrio',
+        pista: 'En la Calle del Barrio (Misión 3), junto al banco.',
+      },
+    ],
+    hannah: [
+      {
+        id: 'hannah_vestido',
+        group: 'ropa_hannah',
+        owner: 'hannah',
+        nombre: 'Vestido griego blanco y dorado de Hannah',
+        src: 'assets/items/griego/hannah_vestido.png',
+        loc: 'plaza_costanera',
+        pista: 'Acá mismo en el Parque / Plaza Costanera (cerca de la glorieta derecha).',
+      },
+      {
+        id: 'hannah_cinta',
+        group: 'ropa_hannah',
+        owner: 'hannah',
+        nombre: 'Cinta flotante blanca de Hannah',
+        src: 'assets/items/griego/hannah_cinta.png',
+        loc: 'facultad',
+        pista: 'En la Facultad (Misión 2), junto al farol izquierdo.',
+      },
+      {
+        id: 'hannah_diadema',
+        group: 'ropa_hannah',
+        owner: 'hannah',
+        nombre: 'Diadema dorada de hojas de Hannah',
+        src: 'assets/items/griego/hannah_diadema.png',
+        loc: 'barrio',
+        pista: 'En la Calle del Barrio (Misión 3), bajo el farol encendido.',
+      },
+      {
+        id: 'hannah_sandalias',
+        group: 'ropa_hannah',
+        owner: 'hannah',
+        nombre: 'Sandalias doradas de Hannah',
+        src: 'assets/items/griego/hannah_sandalias.png',
+        loc: 'el_atardecer',
+        pista: 'En El Atardecer (Misión 1), cerca del banco de plaza.',
+      },
+    ],
+  },
+
+  gato: {
+    id: 'gato_suki',
+    nombre: 'Suki',
+    pelaje: 'esmoquin blanco y negro con pechito y patitas blancas',
+    rasgos: 'bigotes blancos largos y ojos brillantes súper expresivos',
+    personalidad: 'curiosa, mimosa, juguetona y dueña oficial de la camita nueva',
+  },
+};
