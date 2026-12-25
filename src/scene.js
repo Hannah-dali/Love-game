@@ -56,6 +56,7 @@ export class Scene {
     this.hannahGreek = !!cfg.hannahGreek;
     this.isGala = !!cfg.isGala;
     this.coupleSprite = cfg.coupleSprite || null;
+    this.coupleYOffset = cfg.coupleYOffset || 0;
     this.heat40 = !!cfg.heat40;
     this.rain = !!cfg.rain;
     this.vignette = cfg.vignette || 0;

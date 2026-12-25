@@ -612,7 +612,7 @@ export class Renderer {
       const cx = ((S.player.x + S.hannah.x) / 2) - camX;
       const matiasOnLeft = S.player.x <= S.hannah.x;
       x.save();
-      x.translate(cx, GROUND + 6);
+      x.translate(cx, GROUND + 6 - S.coupleYOffset);
       // En las hojas originales de pareja, Hannah está a la izquierda y Matías a la derecha
       if (matiasOnLeft) x.scale(-1, 1);
       x.drawImage(cImg, -dw / 2, -targetH, dw, targetH);
@@ -795,7 +795,7 @@ export class Renderer {
       const cImg = realItemImage(def.coupleSprite);
       const targetH = def.coupleSprite.includes('sentados') ? 160 : 200;
       const dw = targetH * ((cImg.naturalWidth || 250) / (cImg.naturalHeight || 420));
-      tx.drawImage(cImg, W / 2 - dw / 2, GROUND - targetH + 4, dw, targetH);
+      tx.drawImage(cImg, W / 2 - dw / 2, GROUND - targetH + 4 - (def.coupleYOffset || 0), dw, targetH);
     } else {
       for (const ch of def.chars || []) {
         if (ch.who === 'cat') drawCat(tx, ch.x - camX, GROUND, { dir: ch.dir, sleep: ch.sleep, t: 1 });
