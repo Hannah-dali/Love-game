@@ -195,11 +195,11 @@ export const DIALOGUES = {
   // ---------------- MISIÓN 3: INVITACIÓN A CITA ----------------
   m3: {
     intro: [
-      n('Tarde en la cuadra del barrio. Antes de abrir el chat para invitar a Hannah, hay que preparar bien la salida.'),
+      n('Tarde en el parque de la Plaza Costanera. Antes de abrir el chat para invitar a Hannah, hay que preparar bien la salida.'),
       m('Voy a juntar el cartel del pronóstico de 40°C, mi agenda de planes y el mapa de la Plaza Costanera antes de sentarme en el banco a escribirle.', 'calma'),
     ],
     needPrep: [
-      mp('Primero tengo que recoger los 3 ítems de preparación en la cuadra (el pronóstico 40°C, la agenda y el mapa).'),
+      mp('Primero tengo que recoger los 3 ítems de preparación en el parque (el pronóstico 40°C, la agenda y el mapa).'),
     ],
     chatStart: '¡Mati! Aprobamos el TP con nota altísima 🎉',
     step1: [

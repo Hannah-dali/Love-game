@@ -22,7 +22,7 @@ export { FRAGMENTOS };
 export function missingNodeItems(node) {
   const req = node.requiredItems || [];
   return req.filter((id) => {
-    if (ITEMS[id]?.isGreek) return !hasGreekPiece(id);
+    if (ITEMS[id]?.isGreek) return !wasCollected(id) && !hasGreekPiece(id);
     return !wasCollected(id);
   });
 }
@@ -100,7 +100,7 @@ export const CUTS = {
 // ---------- Snapshots HD para el Álbum ----------
 export const SNAPS = {
   facu: { loc: 'facultad', time: 'atardecer', cam: 740, chars: [{ who: 'matias', x: 1335, pose: 'side', dir: 1 }, { who: 'hannah', x: 1415, pose: 'side', dir: -1 }] },
-  picnic: { loc: 'plaza_costanera', time: 'verano40', cam: 180, opts: { picnicColocado: true, mateColocado: true }, coupleSprite: 'pareja_sentados_mano' },
+  picnic: { loc: 'plaza_costanera', time: 'verano40', cam: 180, opts: { picnicColocado: true, mateColocado: true }, coupleSprite: 'pareja_sentados_mano', coupleYOffset: 32 },
   coqueteos: { loc: 'plaza_costanera', time: 'tarde', cam: 100, chars: [{ who: 'matias', x: 695, pose: 'front' }, { who: 'hannah', x: 775, pose: 'front' }] },
   carta: { loc: 'el_atardecer', time: 'atardecer', cam: 0, opts: { escritorio: true }, chars: [{ who: 'matias', x: 745, pose: 'side', dir: 1 }, { who: 'hannah', x: 825, pose: 'front' }] },
   olimpo: { loc: 'plaza_costanera', time: 'noche', cam: 320, isGreek: true, chars: [{ who: 'matias', x: 920, pose: 'front' }, { who: 'hannah', x: 1015, pose: 'front' }] },
@@ -532,7 +532,7 @@ export const NODES = [
     id: 'm3', type: 'mission', num: 3, act: 1,
     title: 'Invitación a cita',
     sub: 'Prepará los 3 elementos de la salida e invitá a Hannah por chat al picnic con 40°C.',
-    loc: 'barrio', time: 'tarde',
+    loc: 'plaza_costanera', time: 'tarde',
     x: 455, y: 185, requires: ['m2'], music: 'tierno',
     requiredItems: ['clima_40c', 'agenda_plan', 'mapa_plaza'],
     scene: (ctx) => {
@@ -552,11 +552,11 @@ export const NODES = [
       return {
         playerX: 150,
         objects: [
-          makePrep('agenda_plan', SPOTS.barrio.casa_matias),
-          makePrep('clima_40c', SPOTS.barrio.arbolCentro),
-          makePrep('mapa_plaza', SPOTS.barrio.farol - 45),
+          makePrep('agenda_plan', SPOTS.plaza_costanera.bancoIzq),
+          makePrep('clima_40c', SPOTS.plaza_costanera.fuente),
+          makePrep('mapa_plaza', SPOTS.plaza_costanera.glorieta),
           {
-            id: 'banco_chat', icon: 'phone', x: SPOTS.barrio.banco, y: 86,
+            id: 'banco_chat', icon: 'phone', x: SPOTS.plaza_costanera.bancoDer, y: 86,
             label: 'Abrir chat e invitar a Hannah al picnic',
             when: () => !isDone('m3'),
             act: async () => {
@@ -582,7 +582,7 @@ export const NODES = [
     },
     async intro(ctx) {
       await ctx.talk(DIALOGUES.m3.intro);
-      ctx.objective('Recogé Agenda, Pronóstico 40°C y Mapa de la Plaza por la vereda (0/3)');
+      ctx.objective('Recogé Agenda, Pronóstico 40°C y Mapa de la Plaza por el parque (0/3)');
     },
   },
 
@@ -599,6 +599,7 @@ export const NODES = [
       return {
         playerX: 160,
         heat40: true,
+        coupleYOffset: 32,
         locOpts: { picnicColocado: !!flag('m4.armado'), mateColocado: !!flag('m4.armado') },
         hannah: {
           x: SPOTS.plaza_costanera.mantaPicnic + 120,
