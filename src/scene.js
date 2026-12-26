@@ -1,7 +1,7 @@
 // Motor de escena HD 1280×720: movimiento de Matías, seguimiento de Hannah y Suki,
 // detección de objetos recolectables, distracciones móviles (hazards) y cámara suave.
 
-import { W, buildLocation } from './renderer.js';
+import { W, buildLocation } from './renderer.js?v=7';
 import { sfx } from './audio.js';
 
 function createEntity(x, speed = 260) {
@@ -31,6 +31,7 @@ export class Scene {
     this.width = this.L.width;
 
     this.player = createEntity(cfg.playerX ?? 150, 275);
+    this.player.yOff = cfg.playerYOff || 0;
     this.hannah = createEntity(cfg.hannah ? cfg.hannah.x : 780, 255);
     this.hannah.visible = !!cfg.hannah;
     if (cfg.hannah) {
@@ -40,12 +41,22 @@ export class Scene {
         emote: cfg.hannah.emote || null,
         follow: !!cfg.hannah.follow,
         sit: !!cfg.hannah.sit,
+        yOff: cfg.hannah.yOff || 0,
       });
     }
 
     this.cat = createEntity((cfg.playerX ?? 150) - 85, 290);
     this.cat.visible = !!cfg.cat;
     this.cat.follow = !!cfg.cat;
+
+    this.secondCat = createEntity((cfg.playerX ?? 150) - 135, 285);
+    this.secondCat.colorId = cfg.secondCatColor || null;
+    this.secondCat.visible = !!cfg.secondCatColor;
+    this.secondCat.follow = !!cfg.secondCatColor;
+
+    this.missionId = cfg.missionId ?? null;
+    this.pettingAnim = null;
+    this.snow = !!cfg.snow;
 
     this.objects = cfg.objects || [];
     this.npcs = cfg.npcs || [];
@@ -57,6 +68,7 @@ export class Scene {
     this.isGala = !!cfg.isGala;
     this.coupleSprite = cfg.coupleSprite || null;
     this.coupleYOffset = cfg.coupleYOffset || 0;
+    this.coupleCenterX = cfg.coupleCenterX ?? null;
     this.heat40 = !!cfg.heat40;
     this.rain = !!cfg.rain;
     this.vignette = cfg.vignette || 0;
@@ -158,7 +170,14 @@ export class Scene {
     const c = this.cat;
     if (c.visible) {
       if (c.target != null) this._stepToTarget(c, dt);
-      else if (c.follow && !c.sleep) this._followLeader(c, p, 145, dt);
+      else if (c.follow && !c.sleep) this._followLeader(c, p, 138, dt);
+    }
+
+    // Segundo gatito adoptado en el Refugio Patitas
+    const c2 = this.secondCat;
+    if (c2 && c2.visible) {
+      if (c2.target != null) this._stepToTarget(c2, dt);
+      else if (c2.follow && !c2.sleep) this._followLeader(c2, p, 186, dt);
     }
 
     // Distracciones / peatones móviles en escena (los que tienen passive:true caminan de ambiente sin chocar)
@@ -187,7 +206,7 @@ export class Scene {
     if (!locked) {
       let best = 99999;
       for (const ob of this.objects) {
-        if (!ob.act || !this.isVisible(ob)) continue;
+        if ((!ob.act && !ob.petAct) || !this.isVisible(ob)) continue;
         const ox = typeof ob.x === 'function' ? ob.x() : ob.x;
         const d = Math.abs(ox - p.x);
         const reach = ob.r || 78;
@@ -196,8 +215,12 @@ export class Scene {
           this.nearest = ob;
         }
       }
-      if (input.takeAction() && this.nearest) return this.nearest;
+      if (input.takePet() && this.nearest?.petAct) {
+        return { __petOnly: true, target: this.nearest };
+      }
+      if (input.takeAction() && this.nearest?.act) return this.nearest;
     } else {
+      input.takePet();
       input.takeAction();
     }
     return null;

@@ -7,19 +7,50 @@
 // - En Misión 7 todas las prendas griegas están en nodos ya desbloqueados.
 // ============================================================================
 
-import { SPOTS } from '../renderer.js';
+import { SPOTS, PICNIC_COUPLE_Y_OFFSET, drawColoredCat } from '../renderer.js?v=9';
 import {
-  state, has, wasCollected, flag, isDone, sobresCount, ITEMS,
+  state, save, has, wasCollected, flag, isDone, sobresCount, ITEMS,
+  MOVE_PHASES, REQUIRED_MOVE_ITEMS, REQUIRED_HOME_ITEMS, REQUIRED_M9_ITEMS, REQUIRED_M11_ITEMS, SHELTER_CAT_COLORS,
   greekCounts, hasGreekPiece, ALL_GREEK_ITEMS, GREEK_MATIAS_IDS, GREEK_HANNAH_IDS,
-} from '../state.js';
-import { CONFIG } from './config.js';
-import { DIALOGUES, FRAGMENTOS, validateLetter } from './dialogues.js';
+} from '../state.js?v=9';
+import { CONFIG } from './config.js?v=9';
+import { DIALOGUES, FRAGMENTOS, MISSION10_CUSTOM, validateLetter } from './dialogues.js?v=9';
 
 const SUKI = CONFIG.gato.nombre;
 export { FRAGMENTOS };
 
-// Verifica si Matías ya recogió el 100% de los ítems obligatorios del nodo
+// Fuente única de verdad para los 7 sobres negros: [loc, x, zoneNodeId, zoneNum, zoneLabel]
+export const ENVELOPE_SPOTS = [
+  ['el_atardecer', SPOTS.el_atardecer.aparatoIzq - 35, 'm1', 1, 'Zona 1 — El atardecer'],
+  ['facultad', SPOTS.facultad.bancoIzq + 35, 'm2', 2, 'Zona 2 — Facultad (banco izq.)'],
+  ['facultad', SPOTS.facultad.centro, 'm2', 2, 'Zona 2 — Facultad (centro)'],
+  ['plaza_costanera', SPOTS.plaza_costanera.fuente - 60, 'm3', 3, 'Zona 3 — Parque (fuente)'],
+  ['plaza_costanera', SPOTS.plaza_costanera.fuente + 440, 'm5', 5, 'Zona 5 — Parque (camino)'],
+  ['calle_noche', SPOTS.calle_noche.farolIzq + 45, 'm8', 8, 'Zona 8 — Calle de Noche (izq.)'],
+  ['calle_noche', SPOTS.calle_noche.farolDer - 45, 'm9', 9, 'Zona 9 — Calle de Noche (der.)'],
+];
+
+// Verifica si Matías ya completó el 100% de los objetivos/ítems obligatorios del nodo
 export function missingNodeItems(node) {
+  if (!node) return [];
+  if (node.id === 'a4') {
+    const miss = [];
+    if (!state.sukiAdopted) miss.push('gato_suki');
+    if (!state.secondCatId) miss.push('segundo_gatito');
+    return miss;
+  }
+  if (node.id === 'casa') {
+    const miss = REQUIRED_HOME_ITEMS.filter((id) => !wasCollected(id));
+    if (!flag('casa.camita') && !miss.includes('suki_camita')) miss.push('suki_camita');
+    if (!flag('casa.comedero') && !miss.includes('suki_comedero')) miss.push('suki_comedero');
+    return miss;
+  }
+  if (node.id === 'navidad') {
+    return state.christmasCompleted ? [] : ['estrella_navidad'];
+  }
+  if (node.id === 'ep') {
+    return state.epilogueMessage ? [] : ['mensajito_epilogo'];
+  }
   const req = node.requiredItems || [];
   return req.filter((id) => {
     if (ITEMS[id]?.isGreek) return !wasCollected(id) && !hasGreekPiece(id);
@@ -34,7 +65,7 @@ export function hasAllNodeItems(node) {
 // ---------- Cinemáticas HD (con sprites reales de pareja y dioses griegos) ----------
 export const CUTS = {
   griego: {
-    loc: 'plaza_costanera', time: 'noche', cam: 320, dur: 4.8, isGreek: true,
+    loc: 'plaza_costanera', time: 'noche', cam: 320, dur: 4.8, missionId: 7,
     chars: [
       { who: 'matias', x0: 840, x1: 920, dir: 1 },
       { who: 'hannah', x0: 1090, x1: 1005, dir: -1 },
@@ -51,13 +82,15 @@ export const CUTS = {
     fx: 'hearts', fxX: 640,
   },
   beso: {
-    loc: 'calle_noche', time: 'noche', cam: 0, dur: 5.5,
+    loc: 'primer_beso', time: 'interior', cam: 0, dur: 5.5,
+    opts: { cortinasCerradas: true, luzTenue: true },
     coupleSprite: 'pareja_beso',
+    coupleYOffset: 54,
     chars: [
-      { who: 'matias', x0: 580, x1: 635, dir: 1 },
-      { who: 'hannah', x0: 740, x1: 675, dir: -1 },
+      { who: 'matias', x0: 560, x1: 625, dir: 1 },
+      { who: 'hannah', x0: 740, x1: 668, dir: -1 },
     ],
-    fx: 'hearts', fxX: 650,
+    fx: 'hearts', fxX: 646,
   },
   propuesta: {
     loc: 'el_atardecer', time: 'noche', cam: 0, dur: 6.2, isGala: true,
@@ -68,13 +101,15 @@ export const CUTS = {
     fx: 'fireworks', fxX: 628, big: '¡SÍ, QUIERO!',
   },
   abrazo: {
-    loc: 'barrio', time: 'tarde', cam: 500, dur: 4.8,
+    loc: 'hannah_enojada', time: 'interior', cam: 0, dur: 4.8,
+    opts: { mesaServida: true },
     coupleSprite: 'pareja_sentados_abrazo',
+    coupleYOffset: 44,
     chars: [
-      { who: 'matias', x0: 1040, x1: 1110, dir: 1 },
-      { who: 'hannah', x0: 1210, x1: 1155, dir: -1 },
+      { who: 'matias', x0: 660, x1: 720, dir: 1 },
+      { who: 'hannah', x0: 820, x1: 765, dir: -1 },
     ],
-    fx: 'hearts', fxX: 640,
+    fx: 'hearts', fxX: 742,
   },
   hogar: {
     loc: 'hogar', time: 'interior', cam: 0, dur: 5.0, opts: { amueblado: true },
@@ -100,15 +135,16 @@ export const CUTS = {
 // ---------- Snapshots HD para el Álbum ----------
 export const SNAPS = {
   facu: { loc: 'facultad', time: 'atardecer', cam: 740, chars: [{ who: 'matias', x: 1335, pose: 'side', dir: 1 }, { who: 'hannah', x: 1415, pose: 'side', dir: -1 }] },
-  picnic: { loc: 'plaza_costanera', time: 'verano40', cam: 180, opts: { picnicColocado: true, mateColocado: true }, coupleSprite: 'pareja_sentados_mano', coupleYOffset: 32 },
+  picnic: { loc: 'plaza_costanera', time: 'verano40', cam: 180, opts: { picnicColocado: true, mateColocado: true }, coupleSprite: 'pareja_sentados_mano', coupleYOffset: PICNIC_COUPLE_Y_OFFSET },
   coqueteos: { loc: 'plaza_costanera', time: 'tarde', cam: 100, chars: [{ who: 'matias', x: 695, pose: 'front' }, { who: 'hannah', x: 775, pose: 'front' }] },
   carta: { loc: 'el_atardecer', time: 'atardecer', cam: 0, opts: { escritorio: true }, chars: [{ who: 'matias', x: 745, pose: 'side', dir: 1 }, { who: 'hannah', x: 825, pose: 'front' }] },
-  olimpo: { loc: 'plaza_costanera', time: 'noche', cam: 320, isGreek: true, chars: [{ who: 'matias', x: 920, pose: 'front' }, { who: 'hannah', x: 1015, pose: 'front' }] },
+  olimpo: { loc: 'plaza_costanera', time: 'noche', cam: 320, missionId: 7, chars: [{ who: 'matias', x: 920, pose: 'front' }, { who: 'hannah', x: 1015, pose: 'front' }] },
   mano: { loc: 'calle_noche', time: 'noche', cam: 0, coupleSprite: 'pareja_mano' },
   te_quiero: { loc: 'calle_noche', time: 'noche', cam: 0, coupleSprite: 'pareja_acercamiento' },
-  beso: { loc: 'calle_noche', time: 'noche', cam: 0, coupleSprite: 'pareja_beso' },
+  beso: { loc: 'primer_beso', time: 'interior', cam: 0, opts: { cortinasCerradas: true, luzTenue: true }, coupleSprite: 'pareja_beso', coupleYOffset: 54 },
   te_amo: { loc: 'calle_noche', time: 'noche', cam: 0, coupleSprite: 'pareja_mano' },
-  reconciliacion: { loc: 'barrio', time: 'tarde', cam: 500, coupleSprite: 'pareja_sentados_abrazo' },
+  reconciliacion: { loc: 'hannah_enojada', time: 'interior', cam: 0, opts: { mesaServida: true }, coupleSprite: 'pareja_sentados_abrazo', coupleYOffset: 44 },
+  mudanza_matias: { loc: 'mudanza_calle', time: 'tarde', cam: 0, chars: [{ who: 'matias', x: 675, pose: 'front' }, { who: 'hannah', x: 765, pose: 'front' }] },
   dia_dificil: { loc: 'plaza_costanera', time: 'lluvia', cam: 680, chars: [{ who: 'matias', x: 1295, pose: 'side', dir: 1 }, { who: 'hannah', x: 1360, pose: 'side', dir: -1 }] },
   hogar: { loc: 'hogar', time: 'interior', cam: 0, opts: { amueblado: true }, coupleSprite: 'pareja_mano' },
 };
@@ -116,9 +152,9 @@ export const SNAPS = {
 const hogarOpts = () => ({
   amueblado: isDone('a3') || !!flag('a3.fin'),
   rincon: {
-    camita: !!flag('a4.camita'),
-    comedero: !!flag('a4.comedero'),
-    agua: !!flag('a4.agua'),
+    camita: !!(flag('casa.camita') || flag('a4.camita') || state.homeCompleted),
+    comedero: !!(flag('casa.comedero') || flag('a4.comedero') || state.homeCompleted),
+    agua: !!(flag('casa.comedero') || flag('a4.agua') || state.homeCompleted),
   },
 });
 
@@ -182,38 +218,34 @@ export function extras(loc, ctx) {
     });
   }
 
-  // 2. Los 7 sobres_negros (Misión 12) — todos en locaciones desbloqueadas M1..M11
-  const envelopeSpots = [
-    ['el_atardecer', SPOTS.el_atardecer.aparatoIzq - 35],
-    ['facultad', SPOTS.facultad.bancoIzq + 35],
-    ['barrio', SPOTS.barrio.arbolCentro],
-    ['plaza_costanera', SPOTS.plaza_costanera.fuente - 60],
-    ['plaza_costanera', SPOTS.plaza_costanera.bancoDer + 25],
-    ['calle_noche', SPOTS.calle_noche.farolIzq + 45],
-    ['calle_noche', SPOTS.calle_noche.farolDer - 45],
-  ];
-  envelopeSpots.forEach(([eLoc, ex], idx) => {
+  // 2. Los 7 sobres_negros (Misión 12) — fuente única ENVELOPE_SPOTS (todos accesibles en M12)
+  ENVELOPE_SPOTS.forEach(([eLoc, ex], idx) => {
     if (eLoc !== loc) return;
     const id = 'sobre' + (idx + 1);
     list.push({
       id,
       itemId: id,
+      isEnvelope: true,
       x: ex,
-      size: 60,
-      label: `Recoger Sobre negro ${idx + 1}/7`,
-      when: () => flag('m12.hunt') && !isDone('m12') && !has(id),
+      y: 52,
+      r: 98,
+      promptY: 142,
+      size: 64,
+      label: `Recoger sobre (${idx + 1}/7)`,
+      when: () => flag('m12.hunt') && !isDone('m12') && !wasCollected(id),
       act: async () => {
         ctx.give(id);
         ctx.solve(id);
         ctx.sparkles(ex);
+        ctx.refreshEnvelopesWidget?.();
         await ctx.talk([
           ['n', `Sobre negro ${idx + 1}/7: "${FRAGMENTOS[idx]}"`],
-          ['m', idx === 6 ? '¡Ya tengo los 7 sobres negros!' : 'Un fragmento más del poema.', 'feliz'],
+          ['m', sobresCount() === 7 ? '¡Ya tengo los 7 sobres negros!' : 'Un fragmento más del poema.', 'feliz'],
         ]);
         const c = sobresCount();
         ctx.objective(c === 7
           ? '¡7/7 sobres! Abrí el Visor de Puzzle en el HUD y armá la frase completa'
-          : `Sobres negros recolectados: ${c}/7 (seguí los nodos con ✦ en el mapa)`);
+          : `Sobres negros recolectados: ${c}/7 (seguí las zonas con ✦ o el panel Sobres)`);
       },
     });
   });
@@ -238,108 +270,66 @@ export function extras(loc, ctx) {
     });
   }
 
-  // 4. Acto II: mate y muebles_mudanza
-  if (loc === 'barrio') {
-    list.push({
-      id: 'mate_reparar',
-      itemId: 'mate',
-      x: SPOTS.barrio.casa_matias,
-      label: 'Preparar mate en tu casa',
-      when: () => flag('a1.start') && flag('a1.acceptedPlan') && !flag('a1.fin') && !has('mate'),
-      act: async () => {
-        ctx.sfx('door');
-        ctx.give('mate');
-        ctx.sparkles(SPOTS.barrio.casa_matias);
-        ctx.objective(has('chipitas') ? 'Volvé con Hannah con el mate y las chipitas' : 'Ahora comprá las Chipitas en el Kiosco del mapa');
-      },
-    });
-    list.push({
-      id: 'mueble_cama',
-      itemId: 'cama',
-      x: SPOTS.barrio.casa_matias + 75,
-      size: 84,
-      label: 'Recoger Cama de mudanza',
-      when: () => flag('a3.hunt') && !flag('a3.cargado') && !has('cama'),
-      act: async () => {
-        ctx.give('cama');
-        ctx.solve('a3.cama');
-        ctx.sparkles(SPOTS.barrio.casa_matias + 75);
-        ctx.objective(`Muebles recolectados: ${mueblesCount()}/4`);
-      },
-    });
-  }
-  if (loc === 'facultad') {
-    list.push({
-      id: 'mueble_mesa',
-      itemId: 'mesa',
-      x: SPOTS.facultad.bancoDer + 55,
-      size: 80,
-      label: 'Recoger Mesa de madera',
-      when: () => flag('a3.hunt') && !flag('a3.cargado') && !has('mesa'),
-      act: async () => {
-        ctx.give('mesa');
-        ctx.solve('a3.mesa');
-        ctx.sparkles(SPOTS.facultad.bancoDer + 55);
-        ctx.objective(`Muebles recolectados: ${mueblesCount()}/4`);
-      },
-    });
-  }
-  if (loc === 'plaza_costanera') {
-    list.push({
-      id: 'mueble_lampara',
-      itemId: 'lampara',
-      x: SPOTS.plaza_costanera.glorieta,
-      size: 84,
-      label: 'Recoger Lámpara de pie cálida',
-      when: () => flag('a3.hunt') && !flag('a3.cargado') && !has('lampara'),
-      act: async () => {
-        ctx.give('lampara');
-        ctx.solve('a3.lampara');
-        ctx.sparkles(SPOTS.plaza_costanera.glorieta);
-        ctx.objective(`Muebles recolectados: ${mueblesCount()}/4`);
-      },
-    });
-  }
-  if (loc === 'el_atardecer') {
-    list.push({
-      id: 'mueble_cuadro',
-      itemId: 'cuadro',
-      x: SPOTS.el_atardecer.bancoPlaza,
-      y: 105,
-      size: 76,
-      label: 'Recoger Cuadro del atardecer',
-      when: () => flag('a3.hunt') && !flag('a3.cargado') && !has('cuadro'),
-      act: async () => {
-        ctx.give('cuadro');
-        ctx.solve('a3.cuadro');
-        ctx.sparkles(SPOTS.el_atardecer.bancoPlaza);
-        ctx.objective(`Muebles recolectados: ${mueblesCount()}/4`);
-      },
-    });
-  }
-
   return list;
 }
 
-// ---------- Productos del Kiosco El Faro (con sprites reales de chipitas, chocolates y trampas) ----------
+// ---------- Productos del Kiosco El Faro (chipitas, chocolates, trampas + cama y comida para Suki) ----------
 export function kioscoProducts() {
   return [
+    {
+      id: 'suki_camita',
+      nombre: `Cama acolchada para ${SUKI}`,
+      icon: 'camita_gato',
+      desc: `Camita violeta suave para ubicar en el rincón de ${SUKI} en Hogar.`,
+      precio: 3200,
+      when: () => !!state.homeUnlocked || isDone('a4'),
+    },
+    {
+      id: 'suki_comedero',
+      nombre: `Comida rica para ${SUKI}`,
+      icon: 'kit_suki',
+      desc: `Platito lleno de croquetas nutritivas para ${SUKI} en Hogar.`,
+      precio: 2400,
+      when: () => !!state.homeUnlocked || isDone('a4'),
+    },
     { id: 'chipitas', nombre: 'Chipitas calentitas', icon: 'chipitas', desc: 'Bolsita recién horneada para acompañar el mate.', precio: 1800 },
     { id: 'choco_almendras', nombre: 'Chocolate con leche y almendras', icon: 'chocolates', desc: 'El chocolate favorito de Hannah.', precio: 2600 },
     { id: 'choco_amargo', nombre: 'Chocolate 70% Cacao amargo', icon: 'choco_amargo', desc: 'Tableta oscura muy amarga.', precio: 2700 },
     { id: 'bombones_licor', nombre: 'Caja de bombones con licor', icon: 'bombones_licor', desc: 'Rellenos fuertes de licor.', precio: 4100 },
-    {
-      id: 'kit_suki',
-      nombre: `Kit rincón para ${SUKI}`,
-      icon: 'kit_suki',
-      desc: 'Incluye camita acolchada, comedero y plato de agua.',
-      precio: 9500,
-      when: () => flag('a4.start') && !flag('a4.rincon') && !has('suki_camita') && !has('suki_comedero') && !has('suki_agua'),
-    },
   ];
 }
 
 async function handleKioscoBuy(ctx, prod) {
+  if (prod.id === 'suki_camita') {
+    if (has('suki_camita') || flag('casa.camita')) {
+      await ctx.talk(DIALOGUES.casa.alreadyBoughtItem(`la cama de ${SUKI}`));
+      return wasCollected('suki_comedero');
+    }
+    ctx.give('suki_camita');
+    if (wasCollected('suki_comedero')) {
+      await ctx.talk(DIALOGUES.casa.boughtBothAtKiosco);
+      ctx.objective(`¡Tenés la cama y la comida de ${SUKI}! Volvé a Hogar para armarle su rincón`);
+      return true;
+    }
+    await ctx.talk(DIALOGUES.casa.boughtBedNeedFood);
+    ctx.objective(`Ahora llevate también la comida para ${SUKI} del mostrador`);
+    return false;
+  }
+  if (prod.id === 'suki_comedero') {
+    if (has('suki_comedero') || flag('casa.comedero')) {
+      await ctx.talk(DIALOGUES.casa.alreadyBoughtItem(`la comida de ${SUKI}`));
+      return wasCollected('suki_camita');
+    }
+    ctx.give('suki_comedero');
+    if (wasCollected('suki_camita')) {
+      await ctx.talk(DIALOGUES.casa.boughtBothAtKiosco);
+      ctx.objective(`¡Tenés la cama y la comida de ${SUKI}! Volvé a Hogar para armarle su rincón`);
+      return true;
+    }
+    await ctx.talk(DIALOGUES.casa.boughtFoodNeedBed);
+    ctx.objective(`Ahora llevate también la cama acolchada para ${SUKI} del mostrador`);
+    return false;
+  }
   if (prod.id === 'chipitas') {
     if (!has('chipitas')) ctx.give('chipitas');
     await ctx.talk([['kiosco', '¡Acá tenés las chipitas calentitas! Ideales para unos mates de reconciliación.']]);
@@ -353,14 +343,6 @@ async function handleKioscoBuy(ctx, prod) {
   if (prod.id === 'choco_amargo' || prod.id === 'bombones_licor') {
     const survived = await ctx.breakHeart(DIALOGUES.a2.wrongChocoBanner);
     return !survived;
-  }
-  if (prod.id === 'kit_suki') {
-    ctx.give('suki_camita');
-    ctx.give('suki_comedero');
-    ctx.give('suki_agua');
-    await ctx.talk([['kiosco', `¡Qué lindo que adopten a ${SUKI}! Llevás su camita violeta, comedero y plato de agua.`]]);
-    ctx.objective(`Volvé al nodo "Adoptar a ${SUKI}" (Hogar) y colocá los 3 elementos`);
-    return true;
   }
   return false;
 }
@@ -516,7 +498,7 @@ export const NODES = [
             ctx.contact('hannah');
             ctx.chat('hannah', 'ella', '¡Hola Mati! Soy Hannah 😊');
             ctx.chat('hannah', 'yo', '¡Agendada, Hannah! Mil gracias por la ayuda con el TP 🙌');
-            ctx.album({ id: 'm2', title: 'Ayuda en la facu', caption: 'El TP destrabado y el contacto de Hannah agendado.', kind: 'scene', snap: 'facu' });
+            ctx.album({ id: 'm2', title: 'Ayuda en la facu', caption: 'El TP destrabado y el contacto de Hannah agendado.', kind: 'photo', photo: 'polaroid_facu' });
             await ctx.complete({ bond: 'Compañeros de cursada' });
           }),
         ],
@@ -599,7 +581,8 @@ export const NODES = [
       return {
         playerX: 160,
         heat40: true,
-        coupleYOffset: 32,
+        coupleYOffset: PICNIC_COUPLE_Y_OFFSET,
+        coupleCenterX: SPOTS.plaza_costanera.mantaPicnic - 18,
         locOpts: { picnicColocado: !!flag('m4.armado'), mateColocado: !!flag('m4.armado') },
         hannah: {
           x: SPOTS.plaza_costanera.mantaPicnic + 120,
@@ -666,12 +649,14 @@ export const NODES = [
             }
 
             ctx.hearts(12);
+            // Consumimos el mate de esta cita para que en el Acto II (a1) Matías prepare uno fresco
+            ctx.take('mate');
             ctx.album({
               id: 'm4',
               title: 'Picnic y mate a 40°C',
               caption: 'Manta a cuadros, 40 grados de verano y un termo de mate compartido.',
-              kind: 'scene',
-              snap: 'picnic',
+              kind: 'photo',
+              photo: 'polaroid_picnic',
             });
             await ctx.complete({ bond: 'Cómplices del mate a 40°C' });
           }),
@@ -688,13 +673,22 @@ export const NODES = [
   {
     id: 'm5', type: 'mission', num: 5, act: 1,
     title: 'Distintos coqueteos',
-    sub: 'Recogé los 3 detalles por el parque y superá los desafíos de timing y diálogo.',
+    sub: 'Hannah quedó apenada por el intento de beso. Juntá los 3 detalles, hacela reír para sacarle la vergüenza y superá el timing.',
     loc: 'plaza_costanera', time: 'tarde',
     x: 445, y: 485, requires: ['m4'], music: 'fiesta',
     requiredItems: ['flor_azul', 'dije_brillo', 'frasco_luz'],
     scene: (ctx) => {
       const gIds = ['flor_azul', 'dije_brillo', 'frasco_luz'];
       const gCount = () => gIds.filter(has).length;
+      let laugh = Math.min(100, Number(flag('m5.laugh') || 0));
+      const syncShame = () => {
+        ctx.updateShameWidget({ laugh, itemsDone: gCount(), itemsTotal: gIds.length, jokeDone: !!flag('m5.joke') });
+      };
+      const addLaugh = (delta) => {
+        laugh = Math.max(0, Math.min(100, laugh + delta));
+        ctx.set('m5.laugh', laugh);
+        syncShame();
+      };
       const makeDetail = (id, x) => ({
         id, itemId: id, x, size: 62,
         label: `Recoger ${ITEMS[id].nombre}`,
@@ -702,18 +696,34 @@ export const NODES = [
         act: async () => {
           ctx.give(id);
           ctx.sparkles(x);
+          addLaugh(10);
           const c = gCount();
-          ctx.objective(c < 3 ? `Detalles recolectados: ${c}/3` : '¡Tenés los 3 detalles! Acercate a Hannah frente a la fuente');
+          ctx.objective(c < 3
+            ? `Detalles: ${c}/3 · Risa: ${laugh}% (sacale la vergüenza a Hannah)`
+            : '¡Tenés los 3 detalles! Si falta risa, hacé tu pose torpe o acercate a Hannah');
         },
       });
       return {
         playerX: 160,
-        hannah: { x: SPOTS.plaza_costanera.fuente + 95, pose: 'front', dir: -1 },
+        hannah: { x: SPOTS.plaza_costanera.fuente + 95, pose: 'front', dir: -1, emote: laugh >= 65 ? null : 'tear' },
         objects: [
           makeDetail('flor_azul', 340),
           makeDetail('dije_brillo', 1180),
           makeDetail('frasco_luz', 1590),
-          talkHannah(ctx, 'Coquetear y entregar detalles a Hannah', async () => {
+          {
+            id: 'm5_pose_torpe', icon: 'heart', x: SPOTS.plaza_costanera.fuente - 110, size: 60,
+            label: DIALOGUES.m5.jokeSpotLabel,
+            when: () => !flag('m5.joke') && !isDone('m5'),
+            act: async () => {
+              ctx.set('m5.joke', true);
+              await ctx.talk(DIALOGUES.m5.jokeSpotLines);
+              ctx.hannah.emote = 'heart';
+              ctx.sparkles(ctx.hannah.x);
+              addLaugh(35);
+              ctx.objective(`¡La hiciste tentar! Risa: ${laugh}% · Detalles: ${gCount()}/3`);
+            },
+          },
+          talkHannah(ctx, 'Coquetear y hacer reír a Hannah', async () => {
             if (gCount() < 3) {
               await ctx.talk(DIALOGUES.m5.missingGestures);
               return;
@@ -722,7 +732,23 @@ export const NODES = [
             ctx.player.pose = 'side'; ctx.player.dir = 1;
             ctx.hannah.pose = 'side'; ctx.hannah.dir = -1;
 
-            if (!(await ctx.askStrict(DIALOGUES.m5.flirt1Prompt, DIALOGUES.m5.flirt1))) return;
+            if (!flag('m5.icebroken')) {
+              const ok0 = await ctx.askStrict(DIALOGUES.m5.embarrassmentIntro, DIALOGUES.m5.embarrassmentChoices, {
+                onFail: () => addLaugh(-15),
+              });
+              if (!ok0) return;
+              ctx.set('m5.icebroken', true);
+              addLaugh(25);
+              ctx.hannah.emote = null;
+              ctx.mood('tranquila');
+            }
+
+            const ok1 = await ctx.askStrict(DIALOGUES.m5.flirt1Prompt, DIALOGUES.m5.flirt1, {
+              onFail: () => addLaugh(-15),
+            });
+            if (!ok1) return;
+            addLaugh(15);
+
             const ok = await ctx.mg.timing({
               title: 'Sostener la mirada en el momento justo',
               text: 'Apretá cuando el marcador pase por la zona cálida.',
@@ -730,22 +756,36 @@ export const NODES = [
               strict: true,
             });
             if (!ok) {
+              addLaugh(-15);
               if (!(await ctx.breakHeart('Perdiste el timing de la réplica. Intentá con más calma.'))) return;
               return;
             }
-            if (!(await ctx.askStrict(DIALOGUES.m5.flirt2Prompt, DIALOGUES.m5.flirt2))) return;
+            const ok2 = await ctx.askStrict(DIALOGUES.m5.flirt2Prompt, DIALOGUES.m5.flirt2, {
+              onFail: () => addLaugh(-15),
+            });
+            if (!ok2) return;
+            addLaugh(15);
+
+            if (laugh < 100) {
+              await ctx.talk([['h', 'Me hacés sonreír, pero todavía me falta una risita más para olvidarme del papelón… ¡hacé tu pose torpe junto a la fuente!', 'complice']]);
+              ctx.objective(`¡Casi! Hacé la pose torpe junto a la fuente (Risa: ${laugh}%/100%)`);
+              return;
+            }
 
             ctx.hannah.emote = 'heart';
+            ctx.mood('feliz');
             ctx.hearts();
-            ctx.album({ id: 'm5', title: 'Tarde de coqueteos', caption: 'Detalles brillantes, miradas y risas junto a la fuente.', kind: 'scene', snap: 'coqueteos' });
-            await ctx.complete({ bond: 'Miradas que dicen todo' });
+            ctx.album({ id: 'm5', title: 'Tarde de coqueteos', caption: 'Se fue la vergüenza entre risas, detalles brillantes y miradas.', kind: 'scene', snap: 'coqueteos' });
+            await ctx.complete({ bond: 'Risas cómplices que vencen la vergüenza' });
           }),
         ],
       };
     },
     async intro(ctx) {
+      ctx.mood('molesta');
       await ctx.talk(DIALOGUES.m5.intro);
-      ctx.objective('Recogé Rosa azul, Dije de corazón y Frasco de destellos (0/3)');
+      ctx.updateShameWidget({ laugh: Number(flag('m5.laugh') || 0), itemsDone: 0, itemsTotal: 3, jokeDone: !!flag('m5.joke') });
+      ctx.objective('Recogé los 3 detalles, hacé tu pose torpe y hacé reír a Hannah (0%)');
     },
   },
 
@@ -846,10 +886,10 @@ export const NODES = [
   {
     id: 'm7', type: 'mission', num: 7, act: 1,
     title: 'Juego de roles: Dioses griegos',
-    sub: 'Buscá toda ropa_matias (4/4) y ropa_hannah (4/4) en los nodos con ✦, vístanse ambos y actúen el rol.',
+    sub: `Buscá toda ropa_matias (${GREEK_MATIAS_IDS.length}/${GREEK_MATIAS_IDS.length}) y ropa_hannah (${GREEK_HANNAH_IDS.length}/${GREEK_HANNAH_IDS.length}) en los nodos con ✦, vístanse ambos y actúen el rol.`,
     loc: 'plaza_costanera', time: 'noche',
     x: 900, y: 255, requires: ['m6'], music: 'fiesta',
-    requiredItems: [...GREEK_MATIAS_IDS, ...GREEK_HANNAH_IDS],
+    requiredItems: ALL_GREEK_ITEMS.map((g) => g.id),
     scene: (ctx) => ({
       playerX: 520,
       matiasGreek: state.matiasDressedGreek,
@@ -884,9 +924,10 @@ export const NODES = [
       }
       const gc = greekCounts();
       if (!gc.allCollected) {
-        ctx.objective(`Ropa de Matías (${gc.mDone}/4) · Ropa de Hannah (${gc.hDone}/4) — buscá en nodos con ✦`);
+        const missNames = [...gc.mMissing, ...gc.hMissing].map((g) => g.nombre).join(', ');
+        ctx.objective(`Ropa de Matías (${gc.mDone}/${gc.mTotal}) · Ropa de Hannah (${gc.hDone}/${gc.hTotal}) — Falta: ${missNames}`);
       } else if (!gc.bothDressed) {
-        ctx.objective('¡8/8 prendas listas! Tocá "Vestirse" y "Dar ropa a Hannah"');
+        ctx.objective(`¡${gc.mTotal + gc.hTotal}/${gc.mTotal + gc.hTotal} prendas listas! Tocá "Vestirse" y "Dar ropa a Hannah"`);
       } else {
         ctx.objective('¡Ambos son Dioses Griegos! Hablá con Hannah para el teatro del Olimpo');
       }
@@ -960,171 +1001,306 @@ export const NODES = [
   {
     id: 'm9', type: 'mission', num: 9, act: 1,
     title: 'El primer "te quiero"',
-    sub: 'Recogé la rosa blanca del paseo nocturno y hablá desde la sinceridad.',
+    sub: 'Superá el tramo nocturno saltando obstáculos para juntar las notas de coraje y la rosa blanca, y hablá desde el corazón.',
     loc: 'calle_noche', time: 'noche',
     x: 845, y: 610, requires: ['m8'], music: 'noche',
-    requiredItems: ['rosa_blanca'],
-    scene: (ctx) => ({
-      playerX: 150,
-      hannah: { x: 90, follow: true },
-      objects: [
-        {
-          id: 'item_rosa_blanca', itemId: 'rosa_blanca', x: SPOTS.calle_noche.posta1, size: 62,
-          label: 'Recoger Rosa blanca nocturna',
-          when: () => !has('rosa_blanca') && !isDone('m9'),
-          act: async () => {
-            ctx.give('rosa_blanca');
-            ctx.sparkles(SPOTS.calle_noche.posta1);
-            ctx.objective('Frenen juntos bajo el farol derecho para conversar');
-          },
-        },
-        {
-          id: 'punto_te_quiero', icon: 'heart', x: SPOTS.calle_noche.farolDer - 90,
-          label: 'Hablar a corazón abierto con Hannah',
-          when: () => has('rosa_blanca') && !isDone('m9'),
-          act: async () => {
-            ctx.hannah.follow = false;
-            await ctx.walk('h', SPOTS.calle_noche.farolDer - 45);
-            await ctx.walk('m', SPOTS.calle_noche.farolDer - 115);
-            ctx.player.pose = 'side'; ctx.player.dir = 1;
-            ctx.hannah.pose = 'side'; ctx.hannah.dir = -1;
+    requiredItems: REQUIRED_M9_ITEMS,
+    scene: (ctx) => {
+      const allM9Ready = () => REQUIRED_M9_ITEMS.every(wasCollected);
+      const launchM9RunAndConfess = async () => {
+        if (!allM9Ready()) {
+          const ok = await ctx.runDexterity({
+            loc: 'calle_noche',
+            groundY: 636,
+            scrollSpeed: 275,
+            spacing: [460, 540],
+            showHannah: false,
+            counterLabel: 'Coraje y rosa',
+            requiredIds: REQUIRED_M9_ITEMS,
+            collectibleVisuals: {
+              m9_coraje_1: { sheet: 'noche', sprite: 'nota_coraje', altY: 54, size: 58 },
+              m9_coraje_2: { sheet: 'noche', sprite: 'chispa_corazon', altY: 132, size: 56 },
+              m9_coraje_3: { sheet: 'noche', sprite: 'nota_coraje', altY: 124, size: 58 },
+              rosa_blanca: { altY: 58, size: 64 },
+            },
+            obstaclePool: [
+              { sheet: 'noche', sprite: 'charco', w: 108, h: 46 },
+              { sheet: 'noche', sprite: 'macetero', w: 98, h: 66 },
+              { sheet: 'noche', sprite: 'macetas', w: 72, h: 74 },
+              { sheet: 'noche', sprite: 'rama', w: 104, h: 56 },
+              { sheet: 'noche', sprite: 'banco_noche', w: 104, h: 68 },
+            ],
+            cheers: DIALOGUES.m9.dexterityCheers,
+            stumbleBanner: DIALOGUES.m9.dexterityHit,
+          });
+          if (!ok) return;
+          await ctx.talk(DIALOGUES.m9.dexterityDone);
+        }
+        await ctx.walk('m', ctx.hannah.x - 74);
+        ctx.player.pose = 'side'; ctx.player.dir = 1;
+        ctx.hannah.pose = 'side'; ctx.hannah.dir = -1;
 
-            if (!(await ctx.askStrict(DIALOGUES.m9.prompt, DIALOGUES.m9.choices))) return;
-            ctx.scene.coupleSprite = 'pareja_mano';
-            ctx.hearts(10);
-            ctx.album({ id: 'm9', title: 'El primer "te quiero"', caption: 'Sinceridad pura bajo las farolas.', kind: 'scene', snap: 'te_quiero' });
-            await ctx.complete({ bond: 'Te quiero' });
-          },
-        },
-      ],
-    }),
+        if (!(await ctx.askStrict(DIALOGUES.m9.prompt, DIALOGUES.m9.choices))) return;
+        ctx.take('rosa_blanca');
+        ctx.scene.coupleSprite = 'pareja_mano';
+        ctx.hearts(10);
+        ctx.album({ id: 'm9', title: 'El primer "te quiero"', caption: 'Sinceridad pura bajo las farolas.', kind: 'scene', snap: 'te_quiero' });
+        await ctx.complete({ bond: 'Te quiero' });
+      };
+
+      return {
+        playerX: 220,
+        hannah: { x: SPOTS.calle_noche.farolDer - 45, pose: 'front', dir: -1 },
+        runConfession: launchM9RunAndConfess,
+        objects: [
+          talkHannah(ctx, 'Hablar a corazón abierto con Hannah', launchM9RunAndConfess),
+        ],
+      };
+    },
     async intro(ctx) {
-      await ctx.talk(DIALOGUES.m9.intro);
-      ctx.objective('Recogé la Rosa blanca nocturna en la vereda');
+      if (!REQUIRED_M9_ITEMS.every(wasCollected)) {
+        await ctx.talk(DIALOGUES.m9.intro);
+        await ctx.scene.runConfession();
+      } else {
+        ctx.objective('Acercate a Hannah bajo el farol derecho para decirle lo que sentís');
+      }
     },
   },
 
   {
     id: 'm10', type: 'mission', num: 10, act: 1,
     title: 'El primer beso',
-    sub: 'Encendé el clima cálido bajo las guirnaldas de luces y superá el minijuego de calma.',
-    loc: 'calle_noche', time: 'noche',
+    sub: 'En el departamento, cubrí los 5 puntos de la escena, pasá la coartada sin delatar a Hannah y viví el primer beso.',
+    loc: 'primer_beso', time: 'interior',
     x: 1150, y: 150, requires: ['m9'], music: 'noche',
     requiredItems: [],
-    scene: (ctx) => ({
-      playerX: 150,
-      locOpts: { faroles: { f1: !!flag('m10.f1'), f2: !!flag('m10.f2') } },
-      hannah: { x: 95, follow: true },
-      objects: [
-        {
-          id: 'farol_izq', icon: 'heart', x: SPOTS.calle_noche.farolIzq,
-          label: 'Activar luz cálida del farol izquierdo (1/2)',
-          when: () => !flag('m10.f1'),
+    scene: (ctx) => {
+      const spotOrder = ['cortinas', 'mesa', 'puerta', 'luz_celu', 'nota_coartada'];
+      const spotCoords = {
+        cortinas: { x: SPOTS.primer_beso.ventana - 175, y: 270, promptY: 295, icon: 'mapa_doblado' },
+        mesa: { x: SPOTS.primer_beso.mesa, y: 150, promptY: 215, emoji: '☕', emojiSize: 44 },
+        puerta: { x: SPOTS.primer_beso.puerta - 15, y: 185, promptY: 255, icon: 'agenda_contacto' },
+        luz_celu: { x: SPOTS.primer_beso.lampara + 20, y: 195, promptY: 255, icon: 'celular' },
+        nota_coartada: { x: SPOTS.primer_beso.biblioteca + 15, y: 190, promptY: 245, icon: 'papel_blanco' },
+      };
+      const spotsDone = () => spotOrder.filter((k) => flag('m10.' + k)).length;
+      const roomOpts = () => ({
+        cortinasCerradas: !!flag('m10.cortinas'),
+        luzTenue: !!flag('m10.luz_celu'),
+      });
+      let suspicion = flag('m10.alibiOk') ? 8 : 18;
+      let alertTimer = 0;
+      let alertActive = false;
+
+      const syncWidget = () => {
+        ctx.updateKissWidget({
+          spots: spotOrder.map((k) => ({ key: k, label: MISSION10_CUSTOM.roomSpots[k].short, done: !!flag('m10.' + k) })),
+          doneCount: spotsDone(),
+          total: spotOrder.length,
+          alibiOk: !!flag('m10.alibiOk'),
+          suspicion: Math.round(suspicion),
+          alert: alertActive ? MISSION10_CUSTOM.alertText : '',
+          callerLabel: MISSION10_CUSTOM.callerLabel,
+        });
+      };
+
+      const triggerAlibiEvent = async () => {
+        if (flag('m10.alibiOk')) return true;
+        alertActive = false;
+        syncWidget();
+        ctx.sfx('soft');
+        await ctx.talk([['n', MISSION10_CUSTOM.alibiCall.incomingMsg]]);
+        const ok = await ctx.askStrict(MISSION10_CUSTOM.alibiCall.prompt, MISSION10_CUSTOM.alibiCall.choices);
+        if (!ok) {
+          suspicion = 25;
+          syncWidget();
+          return false;
+        }
+        ctx.set('m10.alibiOk', true);
+        suspicion = 5;
+        syncWidget();
+        return true;
+      };
+
+      const makeSpot = (key) => {
+        const cfg = MISSION10_CUSTOM.roomSpots[key];
+        const pos = spotCoords[key];
+        return {
+          id: 'm10_' + key,
+          icon: pos.icon || null,
+          emoji: pos.emoji || null,
+          emojiSize: pos.emojiSize || 42,
+          x: pos.x,
+          y: pos.y,
+          promptY: pos.promptY,
+          r: 82,
+          size: 54,
+          label: cfg.label,
+          when: () => !flag('m10.' + key) && !isDone('m10'),
           act: async () => {
-            ctx.set('m10.f1', true);
-            ctx.rebuild({ faroles: { f1: true, f2: !!flag('m10.f2') } });
-            ctx.sparkles(SPOTS.calle_noche.farolIzq);
-            ctx.objective(flag('m10.f2') ? 'Quédense juntos bajo las guirnaldas centrales' : 'Activá el farol cálido derecho (1/2)');
+            ctx.set('m10.' + key, true);
+            alertActive = false;
+            suspicion = Math.max(8, suspicion - 10);
+            ctx.sparkles(pos.x);
+            if (key === 'cortinas' || key === 'luz_celu') {
+              ctx.rebuild(roomOpts());
+            }
+            await ctx.talk(cfg.lines);
+            const c = spotsDone();
+            syncWidget();
+
+            if (c === 3 && !flag('m10.alibiOk')) {
+              const passed = await triggerAlibiEvent();
+              if (!passed) return;
+            }
+
+            if (c < spotOrder.length) {
+              ctx.objective(`Cubrir el departamento: ${c}/${spotOrder.length} puntos`);
+            } else if (!flag('m10.alibiOk')) {
+              ctx.objective(`¡Atención! Cubrí la llamada/mensaje de ${MISSION10_CUSTOM.callerLabel}`);
+              await triggerAlibiEvent();
+              if (flag('m10.alibiOk')) {
+                ctx.objective('¡Escena cubierta y coartada salvada! Acercate a Hannah');
+              }
+            } else {
+              ctx.objective('¡Escena cubierta y coartada salvada! Acercate a Hannah');
+            }
           },
+        };
+      };
+
+      return {
+        playerX: SPOTS.primer_beso.inicio,
+        playerYOff: -48,
+        coupleYOffset: 54,
+        coupleCenterX: 645,
+        locOpts: roomOpts(),
+        hannah: { x: 845, pose: 'front', dir: -1, yOff: -48, emote: null },
+        onTick: (dt) => {
+          if (isDone('m10') || (spotsDone() === spotOrder.length && flag('m10.alibiOk'))) return;
+          suspicion = Math.min(100, suspicion + dt * (alertActive ? 3.8 : 1.15));
+          alertTimer += dt;
+          if (!alertActive && alertTimer > 14) {
+            alertActive = true;
+            alertTimer = 0;
+            ctx.sfx('soft');
+            ctx.toast(MISSION10_CUSTOM.alertText, 'phone');
+          }
+          if (suspicion >= 100) {
+            suspicion = 28;
+            alertActive = false;
+            syncWidget();
+            ctx.scene.busy = true;
+            ctx.breakHeart(MISSION10_CUSTOM.suspectMaxBanner).finally(() => {
+              if (ctx.scene) ctx.scene.busy = false;
+            });
+            return;
+          }
+          syncWidget();
         },
-        {
-          id: 'farol_der', icon: 'heart', x: SPOTS.calle_noche.farolDer,
-          label: 'Activar luz cálida del farol derecho (2/2)',
-          when: () => !flag('m10.f2'),
-          act: async () => {
-            ctx.set('m10.f2', true);
-            ctx.rebuild({ faroles: { f1: !!flag('m10.f1'), f2: true } });
-            ctx.sparkles(SPOTS.calle_noche.farolDer);
-            ctx.objective(flag('m10.f1') ? 'Quédense juntos bajo las guirnaldas centrales' : 'Activá el farol cálido izquierdo (1/2)');
-          },
-        },
-        {
-          id: 'guirnaldas_beso', icon: 'heart', x: SPOTS.calle_noche.guirnaldas,
-          label: 'Acercarse bajo las guirnaldas de luces',
-          when: () => flag('m10.f1') && flag('m10.f2') && !isDone('m10'),
-          act: async () => {
-            ctx.hannah.follow = false;
-            await ctx.walk('h', SPOTS.calle_noche.guirnaldas + 38);
-            await ctx.walk('m', SPOTS.calle_noche.guirnaldas - 38);
+        objects: [
+          ...spotOrder.map(makeSpot),
+          talkHannah(ctx, 'Acercarte a Hannah', async () => {
+            if (spotsDone() < spotOrder.length) {
+              await ctx.talk(MISSION10_CUSTOM.needAllSpots);
+              return;
+            }
+            if (!flag('m10.alibiOk')) {
+              const ok = await triggerAlibiEvent();
+              if (!ok) return;
+            }
+            await ctx.walk('h', 690);
+            await ctx.walk('m', 595);
             ctx.player.pose = 'side'; ctx.player.dir = 1;
             ctx.hannah.pose = 'side'; ctx.hannah.dir = -1;
 
             if (!(await ctx.askStrict(DIALOGUES.m10.beforeKissPrompt, DIALOGUES.m10.beforeKissChoices))) return;
             await ctx.mg.breath({
-              title: 'Calma y respiración bajo las luces',
+              title: 'Calma y respiración en el departamento',
               text: 'Mantené apretado al inhalar y soltá al exhalar siguiendo el círculo.',
               cycles: 2,
             });
-            await ctx.cutscene('beso', 'Bajo las guirnaldas doradas, el primer beso de Matías y Hannah.');
+            await ctx.cutscene('beso', 'Cortinas cerradas, coartada intacta y el primer beso de Matías y Hannah.');
             ctx.scene.coupleSprite = 'pareja_beso';
             await ctx.talk(DIALOGUES.m10.afterKiss);
-            ctx.album({ id: 'm10', title: 'El primer beso', caption: 'Bajo las guirnaldas de luces en la noche.', kind: 'scene', snap: 'beso' });
+            ctx.album({ id: 'm10', title: 'El primer beso', caption: 'En el departamento, cómplices y a salvo de todo.', kind: 'scene', snap: 'beso' });
             await ctx.complete({ bond: 'Primer beso inolvidable' });
-          },
-        },
-      ],
-    }),
+          }),
+        ],
+      };
+    },
     async intro(ctx) {
       await ctx.talk(DIALOGUES.m10.intro);
-      ctx.objective('Encendé las 2 farolas cálidas de la calle antes de parar bajo las guirnaldas');
+      ctx.objective('Cubrí los 5 puntos del departamento (cortinas, mesa, puerta, lámpara/celular y nota)');
     },
   },
 
   {
     id: 'm11', type: 'mission', num: 11, act: 1,
     title: 'El primer "te amo"',
-    sub: 'Encendé las 3 memorias nocturnas en orden (1 → 2 → 3) y confesale tu amor a Hannah.',
+    sub: 'Sorteá el paseo nocturno con agilidad juntando las 4 chispas de emoción y confesale tu amor a Hannah.',
     loc: 'calle_noche', time: 'noche',
     x: 1060, y: 215, requires: ['m10'], music: 'tierno',
-    requiredItems: [],
+    requiredItems: REQUIRED_M11_ITEMS,
     scene: (ctx) => {
-      const mems = [
-        { ord: 1, x: 340, title: 'Memoria 1: El atardecer y la facu' },
-        { ord: 2, x: 640, title: 'Memoria 2: El mate a 40°C y la carta' },
-        { ord: 3, x: 920, title: 'Memoria 3: El Olimpo y el primer beso' },
-      ];
-      return {
-        playerX: 145,
-        hannah: { x: 1095, pose: 'front', dir: -1 },
-        objects: [
-          ...mems.map((mem) => ({
-            id: `mem11_${mem.ord}`,
-            icon: 'heart',
-            x: mem.x,
-            label: `Encender ${mem.title}`,
-            when: () => (flag('m11.seq') || 0) < mem.ord,
-            act: async () => {
-              const cur = flag('m11.seq') || 0;
-              if (mem.ord !== cur + 1) {
-                if (!(await ctx.breakHeart(DIALOGUES.m11.wrongOrder))) return;
-                return;
-              }
-              ctx.set('m11.seq', mem.ord);
-              ctx.sparkles(mem.x);
-              ctx.objective(mem.ord < 3 ? `Memorias encendidas: ${mem.ord}/3` : 'Acercate a Hannah bajo el farol derecho');
+      const allM11Ready = () => REQUIRED_M11_ITEMS.every(wasCollected);
+      const launchM11RunAndConfess = async () => {
+        if (!allM11Ready()) {
+          const ok = await ctx.runDexterity({
+            loc: 'calle_noche',
+            groundY: 636,
+            scrollSpeed: 330,
+            spacing: [395, 485],
+            showHannah: false,
+            counterLabel: 'Chispas de emoción',
+            requiredIds: REQUIRED_M11_ITEMS,
+            collectibleVisuals: {
+              m11_chispa_1: { sheet: 'noche', sprite: 'chispa_corazon', altY: 138, size: 58 },
+              m11_chispa_2: { sheet: 'noche', sprite: 'chispa_nota', altY: 56, size: 56 },
+              m11_chispa_3: { sheet: 'noche', sprite: 'farolito', altY: 144, size: 60 },
+              m11_chispa_4: { sheet: 'noche', sprite: 'chispa_corazon', altY: 128, size: 60 },
             },
-          })),
-          talkHannah(ctx, 'Confesar "te amo" a Hannah', async () => {
-            if ((flag('m11.seq') || 0) < 3) {
-              await ctx.talk([['mp', 'Primero enciendo nuestras 3 memorias en orden (1 → 2 → 3).']]);
-              return;
-            }
-            await ctx.walk('m', ctx.hannah.x - 72);
-            ctx.player.pose = 'side'; ctx.player.dir = 1;
-            ctx.hannah.pose = 'side'; ctx.hannah.dir = -1;
+            obstaclePool: [
+              { sheet: 'noche', sprite: 'valla_farol', w: 96, h: 74 },
+              { sheet: 'noche', sprite: 'muro_bajo', w: 108, h: 60 },
+              { sheet: 'noche', sprite: 'bicicleta', w: 106, h: 76 },
+              { sheet: 'noche', sprite: 'cajones_barril', w: 102, h: 72 },
+              { sheet: 'noche', sprite: 'charco', w: 110, h: 48 },
+              { sheet: 'noche', sprite: 'rama', w: 104, h: 58 },
+            ],
+            cheers: DIALOGUES.m11.dexterityCheers,
+            stumbleBanner: DIALOGUES.m11.dexterityHit,
+          });
+          if (!ok) return;
+          await ctx.talk(DIALOGUES.m11.dexterityDone);
+        }
+        await ctx.walk('m', ctx.hannah.x - 72);
+        ctx.player.pose = 'side'; ctx.player.dir = 1;
+        ctx.hannah.pose = 'side'; ctx.hannah.dir = -1;
 
-            if (!(await ctx.askStrict(DIALOGUES.m11.prompt, DIALOGUES.m11.choices))) return;
-            ctx.scene.coupleSprite = 'pareja_mano';
-            ctx.hearts(14);
-            ctx.album({ id: 'm11', title: 'El primer "te amo"', caption: 'Confesión mutua bajo las luces nocturnas.', kind: 'scene', snap: 'te_amo' });
-            await ctx.complete({ bond: 'Te amo' });
-          }),
+        if (!(await ctx.askStrict(DIALOGUES.m11.prompt, DIALOGUES.m11.choices))) return;
+        ctx.scene.coupleSprite = 'pareja_mano';
+        ctx.hearts(14);
+        ctx.album({ id: 'm11', title: 'El primer "te amo"', caption: 'Confesión mutua bajo las luces nocturnas.', kind: 'scene', snap: 'te_amo' });
+        await ctx.complete({ bond: 'Te amo' });
+      };
+
+      return {
+        playerX: 210,
+        hannah: { x: 1045, pose: 'front', dir: -1 },
+        runConfession: launchM11RunAndConfess,
+        objects: [
+          talkHannah(ctx, 'Confesar "te amo" a Hannah', launchM11RunAndConfess),
         ],
       };
     },
     async intro(ctx) {
-      await ctx.talk(DIALOGUES.m11.intro);
-      ctx.objective('Encendé las 3 memorias en orden: 1 → 2 → 3');
+      if (!REQUIRED_M11_ITEMS.every(wasCollected)) {
+        await ctx.talk(DIALOGUES.m11.intro);
+        await ctx.scene.runConfession();
+      } else {
+        ctx.objective('Acercate a Hannah bajo el farol derecho para confesarle tu amor');
+      }
     },
   },
 
@@ -1157,12 +1333,23 @@ export const NODES = [
     }),
     async intro(ctx) {
       if (!flag('m12.hunt')) {
-        await ctx.talk(DIALOGUES.m12.intro);
         ctx.set('m12.hunt', true);
         DIALOGUES.m12.cluesList.forEach((txt, i) => ctx.clue('sobre' + (i + 1), txt));
-        ctx.toast('Pistas de los 7 sobres negros anotadas en el Teléfono', 'sobre');
+        ctx.refreshEnvelopesWidget?.();
+        await ctx.talk(DIALOGUES.m12.intro);
+        ctx.toast('Pistas de los 7 sobres negros activadas en el panel Sobres y el Teléfono', 'sobre');
       }
-      if (sobresCount() < 7) ctx.objective(`Sobres negros: ${sobresCount()}/7 (explorá los nodos con ✦ en el mapa)`);
+      console.log('[Misión 12] Verificación de los 7 sobres negros:', ENVELOPE_SPOTS.map(([sc, sx, zNode, zNum], idx) => ({
+        id: `sobre_${idx + 1}`,
+        scene: sc,
+        zone: zNum,
+        x: sx,
+        y: 52,
+        collected: wasCollected('sobre' + (idx + 1)),
+        spriteLoaded: ctx.isEnvelopeSpriteLoaded(),
+      })));
+      ctx.refreshEnvelopesWidget?.();
+      if (sobresCount() < 7) ctx.objective(`Sobres negros: ${sobresCount()}/7 (explorá las zonas con ✦ en el mapa)`);
       else if (!state.puzzleSolved) ctx.objective('Abrí el Visor de Puzzle del HUD y armá la frase exacta');
       else if (!has('anillo')) ctx.objective('Buscá el destello del anillo en el centro del Mirador');
       else ctx.objective('¡Tenés poema y anillo! Acercate a Hannah para la propuesta');
@@ -1173,17 +1360,40 @@ export const NODES = [
   {
     id: 'a1', type: 'mission', act: 2, icon: 'mate', replay: true,
     title: 'Hannah enojada: Reparar',
-    sub: 'Prepará mate y llevá chipitas del kiosco; esperá el momento calmo para el abrazo.',
-    loc: 'barrio', time: 'tarde',
+    sub: 'Prepará mate en la pava de la cocina, traé chipitas del kiosco a la mesa ratona y esperá el momento calmo para el abrazo.',
+    loc: 'hannah_enojada', time: 'interior',
     x: 610, y: 240, requires: ['m12'], music: 'lluvia',
     requiredItems: ['mate', 'chipitas'],
     scene: (ctx) => ({
-      playerX: 780,
-      hannah: { x: SPOTS.barrio.casa_hannah, pose: 'front', dir: -1, emote: 'angry' },
+      playerX: SPOTS.hannah_enojada.inicio,
+      playerYOff: -34,
+      coupleYOffset: 44,
+      coupleCenterX: 742,
+      locOpts: { mesaServida: !!flag('a1.fin') },
+      hannah: { x: SPOTS.hannah_enojada.sillon - 35, pose: 'front', dir: -1, yOff: -34, emote: 'angry' },
       objects: [
+        {
+          id: 'pava_cocina_mate',
+          itemId: 'mate',
+          x: SPOTS.hannah_enojada.pava,
+          y: 165,
+          r: 95,
+          promptY: 220,
+          size: 62,
+          label: 'Preparar mate con la pava de la cocina',
+          when: () => flag('a1.start') && flag('a1.acceptedPlan') && !flag('a1.fin') && !has('mate'),
+          act: async () => {
+            ctx.give('mate');
+            ctx.sparkles(SPOTS.hannah_enojada.pava);
+            await ctx.talk(DIALOGUES.a1.kettleReady);
+            ctx.objective(has('chipitas')
+              ? '¡Tenés mate y chipitas! Acercate a Hannah junto al sillón y la mesa ratona'
+              : 'Ahora comprá las Chipitas en el Kiosco del mapa y volvé');
+          },
+        },
         talkHannah(ctx, 'Acercarte a Hannah', async () => {
           if (!flag('a1.acceptedPlan')) {
-            const act0 = await ctx.choose('Hannah está enojada. ¿Qué hacés?', [
+            const act0 = await ctx.choose('Hannah está enojada junto al sillón. ¿Qué hacés?', [
               'Intentar abrazarla de golpe sin hablar',
               'Escucharla con calma y ofrecer mate con chipitas',
             ]);
@@ -1194,17 +1404,19 @@ export const NODES = [
             }
             if (!(await ctx.askStrict(DIALOGUES.a1.step1Prompt, DIALOGUES.a1.step1))) return;
             ctx.set('a1.acceptedPlan', true);
-            ctx.objective('Prepará Mate en tu casa (izquierda) y comprá Chipitas en el Kiosco del mapa');
+            ctx.objective('Prepará Mate en la pava (izquierda) y comprá Chipitas en el Kiosco del mapa');
             return;
           }
           if (!has('mate') || !has('chipitas')) {
-            const falta = [!has('mate') && 'Mate (tu casa)', !has('chipitas') && 'Chipitas (Kiosco)'].filter(Boolean).join(' y ');
-            await ctx.talk([['mp', `Todavía me falta recoger: ${falta}.`]]);
+            const falta = [!has('mate') && 'Mate (pava de la cocina)', !has('chipitas') && 'Chipitas (Kiosco)'].filter(Boolean).join(' y ');
+            await ctx.talk([['mp', `Todavía me falta preparar/traer: ${falta}.`]]);
             return;
           }
-          await ctx.walk('m', ctx.hannah.x - 80);
+          await ctx.walk('m', SPOTS.hannah_enojada.mesaRatona - 55);
+          ctx.player.pose = 'side'; ctx.player.dir = 1;
+          ctx.rebuild({ mesaServida: true });
           const ok = await ctx.mg.timing({
-            title: 'Cebar mate y dar tiempo para el abrazo',
+            title: 'Cebar mate en la mesa ratona y dar tiempo para el abrazo',
             text: 'Acompañá el pulso tranquilo sin apurarla.',
             style: 'pulso',
             rounds: 2,
@@ -1216,11 +1428,11 @@ export const NODES = [
           }
           ctx.take('chipitas');
           await ctx.talk(DIALOGUES.a1.closing);
-          await ctx.cutscene('abrazo', 'Mate, chipitas y un abrazo sincero que repara de verdad.');
+          await ctx.cutscene('abrazo', 'Mate en la mesa ratona, chipitas y un abrazo sincero mientras llovizna afuera.');
           ctx.mood('tranquila');
           ctx.set('a1.fin', true);
           const rep = state.replays.a1 || 0;
-          ctx.album({ id: 'a1' + (rep ? '_' + rep : ''), title: 'Mate y chipitas de las paces', caption: 'Escuchar, cuidar y reparar juntos.', kind: 'scene', snap: 'reconciliacion', repeat: rep > 0 });
+          ctx.album({ id: 'a1' + (rep ? '_' + rep : ''), title: 'Mate y chipitas de las paces', caption: 'Escuchar, cuidar y reparar juntos frente a la ventana.', kind: 'scene', snap: 'reconciliacion', repeat: rep > 0 });
           await ctx.complete({ bond: 'Cuidado cotidiano' });
         }),
       ],
@@ -1228,10 +1440,12 @@ export const NODES = [
     async intro(ctx) {
       if (!flag('a1.start')) {
         ctx.set('a1.start', true);
+        // Asegura que Matías prepare un mate fresco en la cocina si quedó uno viejo
+        ctx.take('mate');
         ctx.mood('enojada');
         await ctx.talk(DIALOGUES.a1.intro);
       }
-      ctx.objective(!flag('a1.acceptedPlan') ? 'Hablá con Hannah sin forzar el abrazo' : 'Reuní Mate (tu casa) + Chipitas (Kiosco)');
+      ctx.objective(!flag('a1.acceptedPlan') ? 'Hablá con Hannah junto al sillón sin forzar el abrazo' : 'Reuní Mate (pava de la cocina) + Chipitas (Kiosco)');
     },
   },
 
@@ -1245,9 +1459,9 @@ export const NODES = [
     scene: (ctx) => ({
       playerX: 980,
       rain: !flag('a2.fin'),
-      hannah: { x: SPOTS.plaza_costanera.bancoDer, pose: 'side', dir: -1, sit: true, emote: 'tear' },
+      hannah: { x: SPOTS.plaza_costanera.bancoDer, pose: 'front', dir: -1, seatedSad: true, emote: 'tear' },
       objects: [
-        talkHannah(ctx, 'Sentarte con Hannah', async () => {
+        talkHannah(ctx, 'Acompañar a Hannah junto al banco', async () => {
           if (!flag('a2.listened')) {
             if (!(await ctx.askStrict(DIALOGUES.a2.listenPrompt, DIALOGUES.a2.listenChoices))) return;
             ctx.set('a2.listened', true);
@@ -1259,8 +1473,9 @@ export const NODES = [
             return;
           }
           ctx.take('chocolates');
-          await ctx.walk('m', ctx.hannah.x - 68);
-          ctx.player.sit = true; ctx.player.pose = 'side'; ctx.player.dir = 1;
+          await ctx.walk('m', ctx.hannah.x - 76);
+          ctx.player.pose = 'side'; ctx.player.dir = 1;
+          ctx.hannah.pose = 'side'; ctx.hannah.dir = -1;
           await ctx.mg.breath({
             title: 'Acompañar en silencio',
             text: 'Respirá a su lado sin apurar su tristeza.',
@@ -1272,7 +1487,7 @@ export const NODES = [
           ctx.mood('tranquila');
           ctx.set('a2.fin', true);
           const rep = state.replays.a2 || 0;
-          ctx.album({ id: 'a2' + (rep ? '_' + rep : ''), title: 'Día difícil superado', caption: 'Chocolates con almendras y compañía en el banco.', kind: 'scene', snap: 'dia_dificil', repeat: rep > 0 });
+          ctx.album({ id: 'a2' + (rep ? '_' + rep : ''), title: 'Día difícil superado', caption: 'Chocolates con almendras y compañía en el banco.', kind: 'photo', photo: 'polaroid_triste', repeat: rep > 0 });
           await ctx.complete({ bond: 'Compañeros en las buenas y en las grises' });
         }),
       ],
@@ -1289,156 +1504,599 @@ export const NODES = [
 
   {
     id: 'a3', type: 'mission', act: 2, icon: 'camion_fletes',
-    title: 'La mudanza',
-    sub: 'Confirmá camion_fletes con Don Ramón, recolectá los 4 muebles_mudanza y cargalos en el Tetris.',
-    loc: 'barrio', time: 'tarde',
-    x: 1095, y: 425, requires: ['a2'], music: 'fiesta',
-    requiredItems: ['camion_fletes', 'cama', 'mesa', 'lampara', 'cuadro'],
-    scene: (ctx) => ({
-      playerX: 1120,
-      hannah: { x: SPOTS.barrio.camion - 260, pose: 'front', dir: 1 },
-      npcs: [{ kind: 'ramon', x: SPOTS.barrio.camion - 175, dir: -1 }],
-      objects: [
-        { id: 'camion_prop', x: SPOTS.barrio.camion + 20, glow: false, draw: (x, X, G) => ctx.drawTruck(x, X, G) },
-        {
-          id: 'confirmar_ramon', icon: 'camion_fletes', x: SPOTS.barrio.camion - 175,
-          label: 'Confirmar camión con Don Ramón',
-          when: () => !flag('a3.camion'),
-          act: async () => {
-            if (!(await ctx.askStrict(DIALOGUES.a3.truckPrompt, DIALOGUES.a3.truckChoices))) return;
-            ctx.give('camion_fletes');
-            ctx.set('a3.camion', true);
-            ctx.set('a3.hunt', true);
-            ctx.clue('a3.cama', 'Cama: en la puerta de tu casa (Barrio).');
-            ctx.clue('a3.mesa', 'Mesa: en la Facultad.');
-            ctx.clue('a3.lampara', 'Lámpara: en la Plaza Costanera.');
-            ctx.clue('a3.cuadro', 'Cuadro del atardecer: sobre el banco de El Atardecer.');
-            ctx.objective(`Recolectá los 4 muebles_mudanza en los nodos con ✦ (${mueblesCount()}/4)`);
-          },
-        },
-        talkHannah(ctx, 'Cargar camión con Hannah', async () => {
-          if (!flag('a3.camion')) {
-            await ctx.talk([['h', 'Confirmá primero con Don Ramón acá al lado del camión.', 'feliz']]);
-            return;
-          }
-          if (mueblesCount() < 4) {
-            await ctx.talk([['h', `Faltan muebles por recoger (${mueblesCount()}/4). Mirá los nodos con ✦ en el mapa.`, 'complice']]);
-            return;
-          }
-          ctx.sfx('truck');
-          await ctx.mg.truck();
-          MUEBLES.forEach((id) => ctx.take(id));
-          ctx.set('a3.cargado', true);
-          ctx.set('a3.fin', true);
-          await ctx.relocate('hogar', 'interior', {
-            playerX: 560,
-            hannah: { x: 700, pose: 'front', dir: -1 },
-            locOpts: hogarOpts(),
+    title: 'La mudanza de Matías',
+    sub: 'Superá las 3 fases progresivas por la vereda del edificio con ayuda de Hannah, juntá todas las cosas de Matías y recibí a Ramón con el camión.',
+    loc: 'mudanza_calle', time: 'tarde',
+    x: 960, y: 420, requires: ['a2'], music: 'fiesta',
+    requiredItems: [...REQUIRED_MOVE_ITEMS, 'camion_fletes'],
+    scene: (ctx) => {
+      const allMoveItemsGathered = () => REQUIRED_MOVE_ITEMS.every(wasCollected);
+      const phasePools = {
+        1: [
+          { sheet: 'mudanza', sprite: 'caja_simple', w: 72, h: 68 },
+          { sheet: 'mudanza', sprite: 'caja_fragil', w: 72, h: 68 },
+          { sheet: 'mudanza', sprite: 'cajon_libros', w: 76, h: 68 },
+        ],
+        2: [
+          { sheet: 'mudanza', sprite: 'pila_dos', w: 82, h: 84 },
+          { sheet: 'mudanza', sprite: 'carrito', w: 84, h: 94 },
+          { sheet: 'mudanza', sprite: 'cajon_madera', w: 80, h: 78 },
+        ],
+        3: [
+          { sheet: 'mudanza', sprite: 'colchon_obst', w: 78, h: 94 },
+          { sheet: 'mudanza', sprite: 'torre_cajas', w: 88, h: 96 },
+          { sheet: 'mudanza', sprite: 'cajas_cinta', w: 86, h: 86 },
+          { sheet: 'mudanza', sprite: 'silla_caja', w: 74, h: 88 },
+        ],
+      };
+
+      const executeMoveFlow = async () => {
+        if (!allMoveItemsGathered()) {
+          const ok = await ctx.runDexterity({
+            loc: 'mudanza_calle',
+            groundY: 642,
+            scrollSpeed: MOVE_PHASES[0].speed,
+            spacing: MOVE_PHASES[0].spacing,
+            showHannah: true,
+            arriveWithTruck: true,
+            counterLabel: 'Mudanza de Matías',
+            requiredIds: REQUIRED_MOVE_ITEMS,
+            phases: MOVE_PHASES.map((p) => ({
+              ...p,
+              obstaclePool: phasePools[p.phase],
+            })),
+            collectibleVisuals: {
+              cajas_chicas: { sheet: 'mudanza', sprite: 'caja_abierta', altY: 56, size: 70 },
+              cuadro: { altY: 136, size: 72 },
+              mesa: { altY: 58, size: 78 },
+              lampara: { altY: 136, size: 76 },
+              cama: { altY: 60, size: 84 },
+              cajas_mudanza: { sheet: 'mudanza', sprite: 'caja_dorada', altY: 134, size: 74 },
+            },
+            obstaclePool: phasePools[1],
+            cheers: DIALOGUES.a3.cheers,
+            stumbleBanner: DIALOGUES.a3.stumbleBanner,
+            stumbleToasts: DIALOGUES.a3.stumbleToasts,
           });
-          await ctx.cutscene('hogar', '¡Muebles instalados! El departamento ya es oficialmente Nuestro Hogar.');
-          await ctx.talk(DIALOGUES.a3.closing);
-          ctx.album({ id: 'a3', title: 'Nuestro hogar', caption: 'Cama, mesa, lámpara cálida y nuestro cuadro del atardecer.', kind: 'scene', snap: 'hogar' });
-          await ctx.complete({ bond: 'Viviendo juntos' });
-        }),
-      ],
-    }),
+          if (!ok) return;
+        }
+
+        // Posicionar a Matías, Hannah, Don Ramón y el camión estacionado en la puerta del edificio
+        ctx.player.x = 640; ctx.player.pose = 'side'; ctx.player.dir = 1;
+        ctx.hannah.x = 560; ctx.hannah.pose = 'side'; ctx.hannah.dir = 1;
+        ctx.scene.npcs = [{ kind: 'ramon', x: 855, dir: -1 }];
+        ctx.set('a3.ramonHere', true);
+        if (!wasCollected('camion_fletes')) ctx.give('camion_fletes');
+        ctx.sfx('truck');
+
+        await ctx.talk(DIALOGUES.a3.ramonArrives);
+        const pick = await ctx.choose(DIALOGUES.a3.loadPrompt, DIALOGUES.a3.loadChoices);
+        if (pick === 1) {
+          await ctx.mg.truck();
+        }
+        REQUIRED_MOVE_ITEMS.forEach((id) => ctx.take(id));
+        ctx.set('a3.cargado', true);
+        ctx.set('a3.fin', true);
+        await ctx.talk(DIALOGUES.a3.closing);
+        ctx.hearts(12);
+        ctx.album({
+          id: 'a3',
+          title: 'La mudanza de Matías',
+          caption: 'Hannah ayudando a Matías en las 3 fases de su mudanza hasta que llegó Don Ramón con el camión.',
+          kind: 'scene',
+          snap: 'mudanza_matias',
+        });
+        await ctx.complete({ bond: 'Mudanza de Matías en equipo' });
+      };
+
+      return {
+        playerX: 520,
+        hannah: { x: 430, pose: 'front', dir: 1 },
+        npcs: flag('a3.ramonHere') ? [{ kind: 'ramon', x: 855, dir: -1 }] : [],
+        runMoveFlow: executeMoveFlow,
+        objects: [
+          {
+            id: 'camion_estacionado',
+            x: SPOTS.mudanza_calle.camionCalle,
+            glow: false,
+            when: () => !!flag('a3.ramonHere'),
+            draw: (x, X, G) => ctx.drawTruck(x, X, G + 32),
+          },
+          talkHannah(ctx, 'Continuar la mudanza de Matías con Hannah', executeMoveFlow),
+        ],
+      };
+    },
     async intro(ctx) {
       if (!flag('a3.start')) {
         ctx.set('a3.start', true);
         await ctx.talk(DIALOGUES.a3.intro);
       }
-      ctx.objective(!flag('a3.camion') ? 'Confirmá el camión con Don Ramón' : `Muebles de mudanza: ${mueblesCount()}/4`);
+      if (!isDone('a3')) {
+        await ctx.scene.runMoveFlow();
+      }
     },
   },
 
   {
     id: 'a4', type: 'mission', act: 2, big: true, icon: 'kit_suki',
-    title: `Adoptar a ${SUKI}`,
-    sub: `Colocá el kit_suki en el hogar, viajá al refugio, adoptá a ${SUKI} y sumala de compañera.`,
-    loc: 'hogar', time: 'interior',
-    x: 1165, y: 350, requires: ['a3'], music: 'tierno',
-    requiredItems: ['suki_camita', 'suki_comedero', 'suki_agua', 'gato_suki'],
+    title: 'Refugio "Patitas"',
+    sub: `Acariciá a los gatitos con [F], hablá con Sofi y adoptá a ${SUKI} + 1 compañero más para desbloquear Hogar.`,
+    loc: 'refugio', time: 'tarde',
+    x: 1040, y: 505, requires: ['a3'], music: 'tierno',
+    requiredItems: [],
     scene: (ctx) => {
-      const spotsKit = [
-        { flagKey: 'camita', itemId: 'suki_camita', dx: -55, label: 'Colocar Camita de Suki' },
-        { flagKey: 'comedero', itemId: 'suki_comedero', dx: 35, label: 'Colocar Comedero de Suki' },
-        { flagKey: 'agua', itemId: 'suki_agua', dx: 105, label: 'Colocar Plato de agua de Suki' },
-      ];
+      const catPositions = {
+        naranja: SPOTS.refugio.naranja,
+        siames: SPOTS.refugio.siames,
+        suki: SPOTS.refugio.suki,
+        calico: SPOTS.refugio.calico,
+        gris: SPOTS.refugio.gris,
+      };
+      const secondCatMeta = () => SHELTER_CAT_COLORS.find((c) => c.id === state.secondCatId) || null;
+      const syncShelterHUD = () => {
+        const sec = secondCatMeta();
+        ctx.updateShelterWidget({
+          sukiAdopted: !!state.sukiAdopted,
+          secondCatName: sec ? sec.nombre : null,
+        });
+      };
+
+      const checkBothAdoptedAndUnlock = async () => {
+        syncShelterHUD();
+        if (!state.sukiAdopted || !state.secondCatId) {
+          const sec = secondCatMeta();
+          ctx.objective(!state.sukiAdopted
+            ? `Falta adoptar a ${SUKI} (acercate, acariciá con F y adoptá con E)`
+            : 'Ahora elegí 1 gatito compañero más (naranja, siamés, calicó o gris): F para acariciar, E para adoptar');
+          if (sec && !state.sukiAdopted) {
+            ctx.objective(`Adoptaste a ${sec.nombre}. Ahora acariciá con F y adoptá con E a ${SUKI}`);
+          }
+          return;
+        }
+        const firstUnlock = !state.shelterCompleted;
+        state.shelterCompleted = true;
+        state.homeUnlocked = true;
+        save();
+        syncShelterHUD();
+        const sec = secondCatMeta();
+        await ctx.talk(DIALOGUES.a4.npcAllAdopted(sec?.nombre || 'su hermanito'));
+        ctx.hearts(14);
+        ctx.album({
+          id: 'a4',
+          title: `Adopción en Patitas: ${SUKI} y ${sec?.nombre || 'compañero'}`,
+          caption: `Nuestra familia creció en el Refugio Patitas.`,
+          kind: 'photo',
+          photo: 'polaroid_adopcion',
+        });
+        if (firstUnlock || !isDone('a4')) {
+          ctx.markShelterCompletedOnly();
+        }
+        ctx.objective(`¡Familia adoptada! Tocá "Ir a Hogar" para armarle el rincón a ${SUKI}`);
+        const go = await ctx.choose(`¡Hogar desbloqueado! Ahora llevá a ${SUKI} y ${sec?.nombre || 'su compañero'} a casa:`, [
+          '🏠 Ir a Hogar',
+          'Quedarme un ratito más acariciando gatitos con F',
+        ]);
+        if (go === 0) {
+          ctx.goToNode('casa');
+        }
+      };
+
+      const catObjects = SHELTER_CAT_COLORS.map((cat) => {
+        const cx = catPositions[cat.id] || 650;
+        const isAdoptedThis = () => (cat.id === 'suki' ? !!state.sukiAdopted : state.secondCatId === cat.id);
+        return {
+          id: 'shelter_cat_' + cat.id,
+          catColor: cat.id,
+          x: cx,
+          r: 72,
+          promptY: 118,
+          glow: !isAdoptedThis(),
+          petLabel: `Acariciar a ${cat.nombre}`,
+          get label() {
+            if (cat.id === 'suki') return state.sukiAdopted ? `${SUKI} (✓ Adoptada)` : `Adoptar a ${SUKI}`;
+            if (state.secondCatId === cat.id) return `${cat.nombre} (✓ Adoptado)`;
+            if (state.secondCatId) return `Cambiar segundo gatito a ${cat.nombre}`;
+            return `Adoptar a ${cat.nombre}`;
+          },
+          draw: (x, X, G, t) => {
+            if (ctx.scene?.pettingAnim?.colorId === cat.id) return;
+            drawColoredCat(x, cat.id, X, G, {
+              dir: -1,
+              t: t + cx * 0.01,
+              play: !!state.pettedCats[cat.id],
+            });
+          },
+          petAct: async () => {
+            await ctx.playPetting(cat.id, cx);
+            state.pettedCats[cat.id] = true;
+            save();
+            ctx.toast(DIALOGUES.a4.petReactions[cat.id] || `¡${cat.nombre} ronronea feliz!`, 'heart');
+          },
+          act: async () => {
+            if (!state.pettedCats[cat.id]) {
+              await ctx.talk(DIALOGUES.a4.petFirstHint(cat.nombre));
+              return;
+            }
+            if (cat.id === 'suki') {
+              if (state.sukiAdopted) {
+                await ctx.playPetting('suki', cx);
+                return;
+              }
+              ctx.sfx('meow');
+              state.sukiAdopted = true;
+              ctx.give('gato_suki');
+              save();
+              ctx.sparkles(cx);
+              await ctx.talk(DIALOGUES.a4.adoptedSukiLines);
+              await checkBothAdoptedAndUnlock();
+            } else {
+              if (state.secondCatId === cat.id) {
+                await ctx.playPetting(cat.id, cx);
+                return;
+              }
+              ctx.sfx('meow');
+              state.secondCatId = cat.id;
+              ctx.give(cat.itemId);
+              save();
+              ctx.sparkles(cx);
+              await ctx.talk(DIALOGUES.a4.adoptedSecondLines(cat.nombre));
+              await checkBothAdoptedAndUnlock();
+            }
+          },
+        };
+      });
+
       return {
-        playerX: 980,
-        locOpts: hogarOpts(),
-        hannah: { x: 740, pose: 'front', dir: -1 },
+        playerX: SPOTS.refugio.inicio,
+        cat: false,
+        secondCatColor: null,
+        hannah: { x: 245, follow: true },
+        npcs: [{ kind: 'sofi', x: SPOTS.refugio.recepcion, dir: -1 }],
+        syncShelterHUD,
         objects: [
-          ...spotsKit.map((sp) => ({
-            id: 'put_' + sp.flagKey,
-            itemId: sp.itemId,
-            x: SPOTS.hogar.rinconSuki + sp.dx,
-            r: 65,
-            label: sp.label,
-            when: () => has(sp.itemId) && !flag('a4.' + sp.flagKey),
+          ...catObjects,
+          {
+            id: 'sofi_guia_npc',
+            x: SPOTS.refugio.recepcion,
+            r: 92,
+            promptY: 175,
+            glow: false,
+            label: 'Hablar con Sofi (Guía del Refugio)',
             act: async () => {
-              ctx.take(sp.itemId);
-              ctx.set('a4.' + sp.flagKey, true);
-              ctx.rebuild(hogarOpts());
-              ctx.sparkles(SPOTS.hogar.rinconSuki + sp.dx);
-              if (['camita', 'comedero', 'agua'].every((k) => flag('a4.' + k))) {
-                ctx.set('a4.rincon', true);
-                await ctx.talk([['h', `¡Listo el rincón de ${SUKI}! Ahora abrí el Mapa y vamos al Refugio Patitas.`, 'risa']]);
-                ctx.objective(`Viajá al Refugio Patitas en el mapa para adoptar a ${SUKI}`);
+              const sec = secondCatMeta();
+              if (state.sukiAdopted && sec) {
+                await ctx.talk(DIALOGUES.a4.npcAllAdopted(sec.nombre));
+                const go = await ctx.choose('¿Quieren ir a Hogar para preparar el rincón de Suki?', [
+                  '🏠 Ir a Hogar',
+                  'Seguir en el Refugio Patitas',
+                ]);
+                if (go === 0) ctx.goToNode('casa');
+              } else if (!state.sukiAdopted && sec) {
+                await ctx.talk(DIALOGUES.a4.npcMissingSuki(sec.nombre));
+              } else if (state.sukiAdopted && !sec) {
+                await ctx.talk(DIALOGUES.a4.npcMissingSecond);
+              } else {
+                await ctx.talk(DIALOGUES.a4.npcGuideInitial);
               }
             },
-          })),
-          talkHannah(ctx, 'Hablar con Hannah', async () => {
-            if (state.sukiAdopted) {
-              await ctx.finishAdoptionHome();
-              return;
-            }
-            if (!flag('a4.rincon')) {
-              const tieneKit = has('suki_camita') || has('suki_comedero') || has('suki_agua');
-              await ctx.talk([['h', tieneKit
-                ? 'Colocá la camita, el comedero y el agua a la izquierda de la alfombra.'
-                : `Comprá primero el Kit rincón para ${SUKI} en el Kiosco El Faro del mapa.`, 'feliz']]);
-              return;
-            }
-            await ctx.talk([['h', `¡Vamos al Refugio Patitas en el mapa a buscar a ${SUKI}!`, 'risa']]);
-          }),
+          },
         ],
       };
     },
     async intro(ctx) {
+      ctx.scene.syncShelterHUD?.();
       if (!flag('a4.start')) {
         ctx.set('a4.start', true);
         await ctx.talk(DIALOGUES.a4.intro);
+      } else if (!state.sukiAdopted || !state.secondCatId) {
+        const sec = SHELTER_CAT_COLORS.find((c) => c.id === state.secondCatId);
+        if (!state.sukiAdopted && sec) await ctx.talk(DIALOGUES.a4.npcMissingSuki(sec.nombre));
+        else if (state.sukiAdopted && !sec) await ctx.talk(DIALOGUES.a4.npcMissingSecond);
       }
-      if (state.sukiAdopted) {
-        await ctx.finishAdoptionHome();
-        return;
+      if (state.sukiAdopted && state.secondCatId) {
+        ctx.objective('¡Suki y su compañero ya fueron adoptados! Tocá "Ir a Hogar"');
+      } else {
+        ctx.objective(`Acercate a los gatitos: [F] Acariciar · [E] Adoptar (${SUKI} + 1 compañero a elección)`);
       }
-      ctx.objective(!flag('a4.rincon')
-        ? (has('suki_camita') ? `Colocá el kit_suki en el rincón izquierdo` : `Comprá el kit_suki en el Kiosco del mapa`)
-        : `Andá al Refugio Patitas en el mapa para adoptar a ${SUKI}`);
     },
   },
 
   {
-    id: 'ep', type: 'mission', act: 2, icon: 'heart', heart: false,
-    title: 'Epílogo',
-    sub: `Álbum completo, corazones y modo libre en el hogar con Hannah y ${SUKI}.`,
+    id: 'casa', type: 'mission', act: 2, big: true, icon: 'cama',
+    title: 'Hogar',
+    sub: `Buscá en el Kiosco El Faro la cama y la comida para ${SUKI}, armale su rincón en Hogar y desbloqueá el Nivel de Navidad.`,
     loc: 'hogar', time: 'interior',
-    x: 1190, y: 470, requires: ['a4'], music: 'titulo',
+    x: 1120, y: 420, requires: ['a4'], music: 'tierno',
+    requiredItems: REQUIRED_HOME_ITEMS,
+    scene: (ctx) => {
+      const secondCatMeta = () => SHELTER_CAT_COLORS.find((c) => c.id === state.secondCatId) || null;
+      const syncHomeObjective = () => {
+        if (state.homeCompleted && flag('casa.camita') && flag('casa.comedero')) {
+          ctx.objective(`¡Hogar listo con ${SUKI}! Ya podés ir al Nivel de Navidad`);
+          return;
+        }
+        const needBuy = [];
+        if (!wasCollected('suki_camita') && !flag('casa.camita')) needBuy.push('la cama');
+        if (!wasCollected('suki_comedero') && !flag('casa.comedero')) needBuy.push('la comida');
+        if (needBuy.length > 0) {
+          ctx.objective(`Andá al Kiosco "El Faro" (puerta derecha o Mapa) a buscar ${needBuy.join(' y ')} de ${SUKI}`);
+          return;
+        }
+        const needPlace = [];
+        if (!flag('casa.camita')) needPlace.push('la cama');
+        if (!flag('casa.comedero')) needPlace.push('la comida');
+        ctx.objective(`Acercate al rincón izquierdo y colocá ${needPlace.join(' y ')} de ${SUKI}`);
+      };
+
+      const checkHomeComplete = async () => {
+        syncHomeObjective();
+        if (!flag('casa.camita') || !flag('casa.comedero') || !REQUIRED_HOME_ITEMS.every(wasCollected)) {
+          return;
+        }
+        if (state.homeCompleted && isDone('casa')) return;
+        ctx.cat.visible = true;
+        ctx.cat.follow = false;
+        await ctx.walk('cat', SPOTS.hogar.rinconSuki - 52);
+        ctx.cat.sleep = true;
+        ctx.cat.emote = 'heart';
+        const sec = secondCatMeta();
+        await ctx.cutscene('gato', `${SUKI} estrena feliz su cama y su comida en Hogar.`);
+        await ctx.talk(DIALOGUES.casa.closing(sec?.nombre || null));
+        state.homeCompleted = true;
+        state.christmasUnlocked = true;
+        save();
+        ctx.hearts(14);
+        ctx.album({
+          id: 'casa',
+          title: `El rincón de ${SUKI} en Hogar`,
+          caption: `Cama calentita, comida rica y familia completa en nuestro hogar.`,
+          kind: 'photo',
+          photo: 'polaroid_hogar',
+        });
+        ctx.markHomeCompletedOnly();
+        await ctx.showHomeWinModal();
+      };
+
+      return {
+        playerX: 960,
+        locOpts: hogarOpts(),
+        cat: true,
+        secondCatColor: state.secondCatId || null,
+        hannah: { x: 740, follow: true },
+        syncHomeObjective,
+        objects: [
+          {
+            id: 'rincon_camita_suki',
+            icon: 'camita_gato',
+            x: SPOTS.hogar.rinconSuki - 46,
+            r: 86,
+            size: 62,
+            get label() {
+              return has('suki_camita')
+                ? `Colocar la cama de ${SUKI}`
+                : `Rincón de ${SUKI} (falta traer su cama del Kiosco)`;
+            },
+            when: () => !flag('casa.camita'),
+            act: async () => {
+              if (!has('suki_camita')) {
+                await ctx.talk(DIALOGUES.casa.needItemFromKiosco('la cama acolchada'));
+                syncHomeObjective();
+                return;
+              }
+              ctx.take('suki_camita');
+              ctx.set('casa.camita', true);
+              ctx.rebuild(hogarOpts());
+              ctx.sparkles(SPOTS.hogar.rinconSuki - 46);
+              await ctx.talk(DIALOGUES.casa.placedBed);
+              await checkHomeComplete();
+            },
+          },
+          {
+            id: 'rincon_comida_suki',
+            icon: 'kit_suki',
+            x: SPOTS.hogar.rinconSuki + 42,
+            r: 86,
+            size: 58,
+            get label() {
+              return has('suki_comedero')
+                ? `Servir la comida de ${SUKI}`
+                : `Comedero de ${SUKI} (falta traer su comida del Kiosco)`;
+            },
+            when: () => !flag('casa.comedero'),
+            act: async () => {
+              if (!has('suki_comedero')) {
+                await ctx.talk(DIALOGUES.casa.needItemFromKiosco('la comida'));
+                syncHomeObjective();
+                return;
+              }
+              ctx.take('suki_comedero');
+              ctx.set('casa.comedero', true);
+              ctx.rebuild(hogarOpts());
+              ctx.sparkles(SPOTS.hogar.rinconSuki + 42);
+              await ctx.talk(DIALOGUES.casa.placedFood);
+              await checkHomeComplete();
+            },
+          },
+          {
+            id: 'puerta_ir_kiosco',
+            icon: 'chocolates',
+            x: SPOTS.hogar.puerta,
+            r: 92,
+            label: `Ir al Kiosco "El Faro" (buscar cama y comida de ${SUKI})`,
+            when: () => !state.homeCompleted && (!wasCollected('suki_camita') || !wasCollected('suki_comedero')),
+            act: () => ctx.goToNode('kiosco'),
+          },
+          talkHannah(ctx, 'Charlar con Hannah', async () => {
+            if (!state.homeCompleted) {
+              const falta = [
+                !flag('casa.camita') && (has('suki_camita') ? 'colocar la cama en el rincón' : 'comprar la cama en el Kiosco'),
+                !flag('casa.comedero') && (has('suki_comedero') ? 'servir la comida en el rincón' : 'comprar la comida en el Kiosco'),
+              ].filter(Boolean).join(' y ');
+              await ctx.talk([['h', `Todavía nos falta ${falta} para que ${SUKI} quede instalada cómoda en Hogar.`, 'feliz']]);
+              return;
+            }
+            await ctx.talk([
+              ['h', 'Qué paz me da nuestro hogar con los gatitos… ¿vamos a vivir nuestra Nochebuena?', 'feliz'],
+              ['m', '¡Vamos cuando quieras, amor!', 'guino'],
+            ]);
+            ctx.hearts();
+            const go = await ctx.choose('Hogar completado al 100%:', [
+              '🎄 Ir al Nivel de Navidad',
+              'Quedarme paseando en Hogar',
+            ]);
+            if (go === 0) ctx.goToNode('navidad');
+          }),
+          {
+            id: 'mimar_suki',
+            get x() { return ctx.cat.x; },
+            r: 75,
+            glow: false,
+            petLabel: `Acariciar a ${SUKI}`,
+            label: `Mimar a ${SUKI}`,
+            when: () => !!state.sukiAdopted,
+            petAct: async () => { await ctx.playPetting('suki', ctx.cat.x); },
+            act: async () => { await ctx.playPetting('suki', ctx.cat.x); },
+          },
+          {
+            id: 'mimar_segundo_gato_hogar',
+            get x() { return ctx.scene?.secondCat?.x || 520; },
+            r: 75,
+            glow: false,
+            get petLabel() {
+              const sec = secondCatMeta();
+              return `Acariciar a ${sec?.nombre || 'gatito'}`;
+            },
+            get label() {
+              const sec = secondCatMeta();
+              return `Mimar a ${sec?.nombre || 'gatito'}`;
+            },
+            when: () => !!state.secondCatId && !!ctx.scene?.secondCat?.visible,
+            petAct: async () => {
+              if (state.secondCatId && ctx.scene?.secondCat) {
+                await ctx.playPetting(state.secondCatId, ctx.scene.secondCat.x);
+              }
+            },
+            act: async () => {
+              if (state.secondCatId && ctx.scene?.secondCat) {
+                await ctx.playPetting(state.secondCatId, ctx.scene.secondCat.x);
+              }
+            },
+          },
+        ],
+      };
+    },
+    async intro(ctx) {
+      if (!flag('casa.start')) {
+        ctx.set('casa.start', true);
+        const sec = SHELTER_CAT_COLORS.find((c) => c.id === state.secondCatId);
+        await ctx.talk(DIALOGUES.casa.intro(sec?.nombre || null));
+      }
+      ctx.scene.syncHomeObjective?.();
+    },
+  },
+
+  {
+    id: 'navidad', type: 'mission', act: 2, big: true, icon: 'heart', replay: true,
+    title: 'Nivel de Navidad',
+    sub: 'Un minuto mágico de Nochebuena (0:00 → 1:00): recolectá al menos 18 regalos y adornos, agarrá la Estrella Final, recibí tu Postal Navideña y desbloqueá el Epílogo.',
+    loc: 'navidad_depto', time: 'interior',
+    x: 1175, y: 325, requires: ['casa'], music: 'fiesta',
     requiredItems: [],
-    scene: () => ({
-      playerX: 590,
-      locOpts: hogarOpts(),
-      hannah: { x: 700, pose: 'front', dir: -1 },
-      objects: [],
+    scene: (ctx) => {
+      const launchChristmasRun = async () => {
+        const res = await ctx.runChristmas({
+          loc: 'navidad_depto',
+          groundY: 636,
+          duration: 60,
+          goal: 18,
+          secondCatColor: state.secondCatId || 'naranja',
+          cheers: DIALOGUES.navidad.cheers,
+          stumbleBanner: DIALOGUES.navidad.stumbleBanner,
+          starSpawnToast: DIALOGUES.navidad.starSpawnToast,
+        });
+        if (!res || !res.ok) return;
+
+        ctx.scene.snow = true;
+        await ctx.talk(DIALOGUES.navidad.closing);
+        state.christmasCompleted = true;
+        state.epilogueUnlocked = true;
+        save();
+        ctx.hearts(15);
+        ctx.album({
+          id: 'navidad',
+          title: 'Nuestra Nochebuena',
+          caption: `Junto al arbolito con ${SUKI} y toda la familia.`,
+          kind: 'photo',
+          photo: 'polaroid_final',
+        });
+        ctx.markChristmasCompletedOnly();
+        await ctx.openPostcardAfterChristmas();
+      };
+
+      return {
+        playerX: 520,
+        snow: true,
+        cat: true,
+        secondCatColor: state.secondCatId || null,
+        hannah: { x: 640, pose: 'front', dir: -1 },
+        launchChristmasRun,
+        objects: [
+          talkHannah(ctx, 'Jugar Nivel de Navidad (01:00)', launchChristmasRun),
+        ],
+      };
+    },
+    async intro(ctx) {
+      await ctx.talk(DIALOGUES.navidad.intro);
+      await ctx.scene.launchChristmasRun();
+    },
+  },
+
+  {
+    id: 'ep', type: 'mission', act: 2, big: true, icon: 'carta', heart: false,
+    title: 'Epílogo',
+    sub: `El cierre final de nuestra historia junto a Hannah, ${SUKI} y su compañero: dejá tu mensajito de dedicatoria y reviví su Postal Navideña.`,
+    loc: 'navidad_depto', time: 'interior',
+    x: 1210, y: 465, requires: ['casa', 'navidad'], music: 'titulo',
+    requiredItems: [],
+    scene: (ctx) => ({
+      playerX: 555,
+      snow: true,
+      cat: true,
+      secondCatColor: state.secondCatId || null,
+      hannah: { x: 675, pose: 'front', dir: -1 },
+      objects: [
+        talkHannah(ctx, 'Leer carta, escribir dedicatoria o ver Postal Navideña', async () => {
+          await ctx.talk(DIALOGUES.ep.intro);
+          await ctx.epilogue();
+        }),
+        {
+          id: 'carta_epilogo_mesa',
+          icon: 'carta',
+          x: SPOTS.navidad_depto.mesa,
+          r: 86,
+          size: 56,
+          label: 'Leer carta',
+          act: () => ctx.epilogue({ skipLetter: false }),
+        },
+      ],
     }),
     async intro(ctx) {
       ctx.cat.visible = true;
       ctx.cat.follow = false;
-      ctx.cat.x = SPOTS.hogar.rinconSuki - 55;
-      ctx.cat.sleep = true;
+      ctx.cat.x = 465;
+      if (ctx.scene.secondCat && state.secondCatId) {
+        ctx.scene.secondCat.visible = true;
+        ctx.scene.secondCat.follow = false;
+        ctx.scene.secondCat.x = 770;
+      }
       await ctx.talk(DIALOGUES.ep.intro);
+      ctx.album({
+        id: 'ep_final',
+        title: 'Epílogo en familia',
+        caption: 'El cierre cálido de nuestra historia junto al arbolito.',
+        kind: 'photo',
+        photo: 'polaroid_final',
+      });
       ctx.hearts(14);
       await ctx.epilogue();
     },
@@ -1448,7 +2106,7 @@ export const NODES = [
   {
     id: 'kiosco', type: 'place', icon: 'chocolates',
     title: 'Kiosco "El Faro"',
-    sub: `Chipitas, chocolates y el kit_suki.`,
+    sub: `Chipitas, chocolates, cama y comida para ${SUKI}.`,
     loc: 'kiosco', time: 'tarde',
     x: 560, y: 415, spurFrom: 'a1',
     visible: () => isDone('m12'), music: 'mapa',
@@ -1461,99 +2119,29 @@ export const NODES = [
           label: 'Comprar en Kiosco El Faro',
           act: () => ctx.mg.shop({ products: kioscoProducts(), onBuy: (p) => handleKioscoBuy(ctx, p) }),
         },
-      ],
-    }),
-    async intro(ctx) {
-      ctx.objective('Acercate al mostrador de Kiosco El Faro');
-    },
-  },
-
-  {
-    id: 'refugio', type: 'place', icon: 'kit_suki',
-    title: 'Refugio Patitas',
-    sub: `Hogar de tránsito donde espera ${SUKI}.`,
-    loc: 'refugio', time: 'tarde',
-    x: 1015, y: 495, spurFrom: 'a4',
-    visible: () => !!flag('a4.start'), music: 'tierno',
-    scene: (ctx) => ({
-      playerX: 180,
-      hannah: { x: 110, follow: true },
-      npcs: [{ kind: 'sofi', x: SPOTS.refugio.recepcion, dir: -1 }],
-      objects: [
         {
-          id: 'adoptar_suki',
-          x: SPOTS.refugio.patioGatos,
-          r: 100,
-          label: `Conocer y adoptar a ${SUKI}`,
-          when: () => !state.sukiAdopted,
-          draw: (x, X, G, t) => ctx.drawCat(x, X, G, { dir: -1, t }),
-          act: async () => {
-            if (!flag('a4.rincon')) {
-              await ctx.talk([['sofi', `¡Hola! Antes de adoptar a ${SUKI}, dejen colocados su camita, comedero y agua en su Hogar.`]]);
-              return;
-            }
-            if (!(await ctx.askStrict(DIALOGUES.a4.atShelterPrompt, DIALOGUES.a4.atShelterChoices))) return;
-            ctx.sfx('meow');
-            await ctx.choose(`Formulario de adopción de ${SUKI}:`, [
-              `Firmar felices y sumar a ${SUKI} a la familia`,
-              'Firmar agregando un corazoncito al lado',
-            ]);
-            state.sukiAdopted = true;
-            ctx.give('gato_suki');
-            ctx.catJoins();
-            ctx.objective(`¡${SUKI} adoptada! Volvé al nodo "Adoptar a ${SUKI}" en el mapa para entrar a casa`);
-          },
+          id: 'volver_hogar_desde_kiosco',
+          icon: 'cama',
+          x: 150,
+          r: 88,
+          label: `Volver a Hogar con las cosas de ${SUKI}`,
+          when: () => (!!state.homeUnlocked || isDone('a4')) && !state.homeCompleted && (wasCollected('suki_camita') || wasCollected('suki_comedero')),
+          act: () => ctx.goToNode('casa'),
         },
       ],
     }),
     async intro(ctx) {
-      ctx.objective(state.sukiAdopted ? `${SUKI} ya va con ustedes` : `Acercate a ${SUKI} en el Refugio Patitas`);
+      if ((state.homeUnlocked || isDone('a4')) && !state.homeCompleted && (!wasCollected('suki_camita') || !wasCollected('suki_comedero'))) {
+        ctx.objective(`Comprá en el mostrador la cama y la comida para ${SUKI}`);
+      } else {
+        ctx.objective('Acercate al mostrador de Kiosco El Faro');
+      }
     },
-  },
-
-  {
-    id: 'casa', type: 'place', icon: 'cama',
-    title: 'Nuestro Hogar',
-    sub: `Su departamento con muebles y ${SUKI}.`,
-    loc: 'hogar', time: 'interior',
-    x: 1225, y: 395, spurFrom: 'ep',
-    visible: () => isDone('a3'), music: 'tierno',
-    scene: (ctx) => ({
-      playerX: 980,
-      locOpts: hogarOpts(),
-      hannah: { x: 740, follow: true },
-      objects: [
-        talkHannah(ctx, 'Charlar con Hannah', async () => {
-          await ctx.talk([
-            ['h', 'Qué paz me da nuestro hogar… ¿cebás unos mates?', 'feliz'],
-            ['m', 'Yendo, haga frío o 40 grados.', 'guino'],
-          ]);
-          ctx.hearts();
-        }),
-        {
-          id: 'mimar_suki',
-          get x() { return ctx.cat.x; },
-          r: 75,
-          glow: false,
-          label: `Mimar a ${SUKI}`,
-          when: () => state.sukiAdopted,
-          act: async () => {
-            ctx.sfx('meow');
-            ctx.cat.emote = 'heart';
-            ctx.cat.play = true;
-            await ctx.wait(1200);
-            ctx.cat.emote = null;
-            ctx.cat.play = false;
-          },
-        },
-      ],
-    }),
-    async intro() {},
   },
 ];
 
 export const NODE_BY_ID = Object.fromEntries(NODES.map((n) => [n.id, n]));
-export const PATH_ORDER = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'a1', 'a2', 'a3', 'a4', 'ep'];
+export const PATH_ORDER = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10', 'm11', 'm12', 'a1', 'a2', 'a3', 'a4', 'casa', 'navidad', 'ep'];
 
 export function freeScene(node, ctx) {
   return {
@@ -1561,8 +2149,8 @@ export function freeScene(node, ctx) {
     time: node.freeTime || node.time,
     playerX: SPOTS[node.loc]?.inicio || 150,
     locOpts: node.loc === 'hogar' ? hogarOpts() : {},
-    matiasGreek: state.matiasDressedGreek,
-    hannahGreek: state.hannahDressedGreek,
+    cat: state.sukiAdopted,
+    secondCatColor: state.secondCatId || null,
     hannah: { x: (SPOTS[node.loc]?.inicio || 150) + 85, follow: true },
     objects: [
       talkHannah(ctx, 'Conversar con Hannah', async () => {

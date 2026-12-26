@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1e1a2d" />
   <title>Crónica de Matías y Hannah</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=11" />
 </head>
 <body>
   <!-- Pantalla de carga inicial -->
@@ -33,11 +33,24 @@
       <!-- Checklist visible y botones explícitos del vestuario griego (Misión 7) -->
       <aside id="greek-widget" hidden aria-label="Progreso de vestuario de dioses griegos"></aside>
 
+      <!-- Panel de cobertura, coartada y barra de sospecha (Misión 10) -->
+      <aside id="kiss-widget" hidden aria-label="Progreso para cubrir la escena y nivel de sospecha"></aside>
+
+      <!-- Medidor de Vergüenza → Risa / Comodidad (Misión 5) -->
+      <aside id="shame-widget" hidden aria-label="Medidor de vergüenza y risa de Hannah"></aside>
+
+      <!-- Panel compacto Sobres: X/7 con zonas del mapa (Misión 12) -->
+      <aside id="envelopes-widget" hidden aria-label="Seguimiento de los 7 sobres negros"></aside>
+
+      <!-- Indicador del Refugio Patitas: Suki + Segundo gatito + botón a Navidad -->
+      <aside id="shelter-widget" hidden aria-label="Progreso de adopción en Refugio Patitas"></aside>
+
       <!-- Indicador flotante de interacción en escena -->
       <div id="prompt" hidden></div>
 
       <!-- Botón rápido para volver al mapa desde una escena -->
       <button id="btn-mapa" type="button" hidden title="Volver al mapa urbano">🗺 Mapa</button>
+      <button id="btn-leer-carta" type="button" hidden title="Leer la carta del Epílogo">💌 Leer carta</button>
 
       <!-- Controles táctiles para celular / tablet -->
       <div id="touch" hidden aria-label="Controles táctiles">
@@ -45,7 +58,11 @@
           <button id="t-left" type="button" aria-label="Caminar a la izquierda">◀</button>
           <button id="t-right" type="button" aria-label="Caminar a la derecha">▶</button>
         </div>
-        <button id="t-act" type="button" aria-label="Acción o interactuar">E</button>
+        <div class="touch-actions">
+          <button id="t-pet" type="button" hidden aria-label="Acariciar gatito">🤚 Acariciar (F)</button>
+          <button id="t-jump" type="button" hidden aria-label="Saltar obstáculo">⬆ SALTAR</button>
+          <button id="t-act" type="button" aria-label="Acción o interactuar">E</button>
+        </div>
       </div>
 
       <!-- Pantalla de título -->
@@ -72,6 +89,91 @@
     <div id="toasts" aria-live="polite"></div>
   </main>
 
-  <script type="module" src="./src/main.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "./src/main.js": "./src/main.js?v=10",
+      "./src/main.js?v=5": "./src/main.js?v=10",
+      "./src/main.js?v=6": "./src/main.js?v=10",
+      "./src/main.js?v=7": "./src/main.js?v=10",
+      "./src/main.js?v=8": "./src/main.js?v=10",
+      "./src/main.js?v=9": "./src/main.js?v=10",
+      "./src/assets.js": "./src/assets.js?v=10",
+      "./src/assets.js?v=5": "./src/assets.js?v=10",
+      "./src/assets.js?v=6": "./src/assets.js?v=10",
+      "./src/assets.js?v=7": "./src/assets.js?v=10",
+      "./src/assets.js?v=8": "./src/assets.js?v=10",
+      "./src/assets.js?v=9": "./src/assets.js?v=10",
+      "./src/state.js": "./src/state.js?v=10",
+      "./src/state.js?v=5": "./src/state.js?v=10",
+      "./src/state.js?v=6": "./src/state.js?v=10",
+      "./src/state.js?v=7": "./src/state.js?v=10",
+      "./src/state.js?v=8": "./src/state.js?v=10",
+      "./src/state.js?v=9": "./src/state.js?v=10",
+      "./src/renderer.js": "./src/renderer.js?v=10",
+      "./src/renderer.js?v=5": "./src/renderer.js?v=10",
+      "./src/renderer.js?v=6": "./src/renderer.js?v=10",
+      "./src/renderer.js?v=7": "./src/renderer.js?v=10",
+      "./src/renderer.js?v=8": "./src/renderer.js?v=10",
+      "./src/renderer.js?v=9": "./src/renderer.js?v=10",
+      "./src/ui.js": "./src/ui.js?v=11",
+      "./src/ui.js?v=5": "./src/ui.js?v=11",
+      "./src/ui.js?v=6": "./src/ui.js?v=11",
+      "./src/ui.js?v=7": "./src/ui.js?v=11",
+      "./src/ui.js?v=8": "./src/ui.js?v=11",
+      "./src/ui.js?v=9": "./src/ui.js?v=11",
+      "./src/ui.js?v=10": "./src/ui.js?v=11",
+      "./src/scene.js": "./src/scene.js?v=10",
+      "./src/scene.js?v=5": "./src/scene.js?v=10",
+      "./src/scene.js?v=6": "./src/scene.js?v=10",
+      "./src/scene.js?v=7": "./src/scene.js?v=10",
+      "./src/scene.js?v=8": "./src/scene.js?v=10",
+      "./src/scene.js?v=9": "./src/scene.js?v=10",
+      "./src/minigames.js": "./src/minigames.js?v=10",
+      "./src/minigames.js?v=5": "./src/minigames.js?v=10",
+      "./src/minigames.js?v=6": "./src/minigames.js?v=10",
+      "./src/minigames.js?v=7": "./src/minigames.js?v=10",
+      "./src/minigames.js?v=8": "./src/minigames.js?v=10",
+      "./src/minigames.js?v=9": "./src/minigames.js?v=10",
+      "./src/input.js": "./src/input.js?v=10",
+      "./src/input.js?v=5": "./src/input.js?v=10",
+      "./src/input.js?v=6": "./src/input.js?v=10",
+      "./src/input.js?v=7": "./src/input.js?v=10",
+      "./src/input.js?v=8": "./src/input.js?v=10",
+      "./src/input.js?v=9": "./src/input.js?v=10",
+      "./src/audio.js": "./src/audio.js?v=10",
+      "./src/audio.js?v=5": "./src/audio.js?v=10",
+      "./src/audio.js?v=6": "./src/audio.js?v=10",
+      "./src/audio.js?v=7": "./src/audio.js?v=10",
+      "./src/audio.js?v=8": "./src/audio.js?v=10",
+      "./src/audio.js?v=9": "./src/audio.js?v=10",
+      "./src/data/config.js": "./src/data/config.js?v=10",
+      "./src/data/config.js?v=5": "./src/data/config.js?v=10",
+      "./src/data/config.js?v=6": "./src/data/config.js?v=10",
+      "./src/data/config.js?v=7": "./src/data/config.js?v=10",
+      "./src/data/config.js?v=8": "./src/data/config.js?v=10",
+      "./src/data/config.js?v=9": "./src/data/config.js?v=10",
+      "./src/data/missions.js": "./src/data/missions.js?v=10",
+      "./src/data/missions.js?v=5": "./src/data/missions.js?v=10",
+      "./src/data/missions.js?v=6": "./src/data/missions.js?v=10",
+      "./src/data/missions.js?v=7": "./src/data/missions.js?v=10",
+      "./src/data/missions.js?v=8": "./src/data/missions.js?v=10",
+      "./src/data/missions.js?v=9": "./src/data/missions.js?v=10",
+      "./src/data/dialogues.js": "./src/data/dialogues.js?v=10",
+      "./src/data/dialogues.js?v=5": "./src/data/dialogues.js?v=10",
+      "./src/data/dialogues.js?v=6": "./src/data/dialogues.js?v=10",
+      "./src/data/dialogues.js?v=7": "./src/data/dialogues.js?v=10",
+      "./src/data/dialogues.js?v=8": "./src/data/dialogues.js?v=10",
+      "./src/data/dialogues.js?v=9": "./src/data/dialogues.js?v=10",
+      "./src/data/spritesMeta.js": "./src/data/spritesMeta.js?v=10",
+      "./src/data/spritesMeta.js?v=5": "./src/data/spritesMeta.js?v=10",
+      "./src/data/spritesMeta.js?v=6": "./src/data/spritesMeta.js?v=10",
+      "./src/data/spritesMeta.js?v=7": "./src/data/spritesMeta.js?v=10",
+      "./src/data/spritesMeta.js?v=8": "./src/data/spritesMeta.js?v=10",
+      "./src/data/spritesMeta.js?v=9": "./src/data/spritesMeta.js?v=10"
+    }
+  }
+  </script>
+  <script type="module" src="./src/main.js?v=10"></script>
 </body>
 </html>

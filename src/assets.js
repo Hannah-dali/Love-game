@@ -3,17 +3,40 @@
 // hannah_casual, matias_dios_griego, hannah_diosa_griega, gato_suki, npcs) y todos
 // los sprites recortados de ítems, muebles, HUD y escenas de pareja.
 
-import { CONFIG } from './data/config.js';
-import { SPRITE_META, NPC_META } from './data/spritesMeta.js';
+import { CONFIG } from './data/config.js?v=9';
+import { SPRITE_META, NPC_META } from './data/spritesMeta.js?v=9';
 
-const store = {
+// Constantes centralizadas fáciles de reemplazar (rutas reales verificadas en disco + slot opcional para Hannah sentada)
+export const SPECIAL_ASSETS = {
+  postal_navidena: CONFIG.fondos.postal_navidena || 'assets/fondos/Postal de navidad.jpeg',
+  hannah_sentada_triste: CONFIG.sprites.hannah_sentada_triste || null,
+  foto_final_1: CONFIG.fotos.foto_final_1 || 'assets/fotos/polaroids/Fotofinal1.jpeg',
+  foto_final_2: CONFIG.fotos.foto_final_2 || 'assets/fotos/polaroids/Fotofinal2.jpeg',
+};
+export const POSTAL_NAVIDENA_SRC = SPECIAL_ASSETS.postal_navidena;
+
+// Singleton global compartido: evita instancias vacías si el navegador resuelve distintos query strings
+const store = (globalThis.__CMH_ASSET_STORE__ ||= {
+  loaded: false,
   fondos: {},
   sprites: {},
   portraits: {},
   itemsReales: {},
   prendasGriegas: {},
+  hojasObstaculos: {},
   fotos: {},
-};
+});
+
+const loggedAssetErrors = new Set();
+function logAssetErrorOnce(key, msg, detail = '') {
+  if (loggedAssetErrors.has(key)) return;
+  loggedAssetErrors.add(key);
+  console.error(msg, detail);
+}
+
+export function isAssetsLoaded() {
+  return !!store.loaded;
+}
 
 export function todayStr(d = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
@@ -22,24 +45,54 @@ export function todayStr(d = new Date()) {
 
 function loadImg(src) {
   return new Promise((res) => {
+    if (!src || typeof src !== 'string') {
+      logAssetErrorOnce(`bad:${src}`, '[assets] Ruta de imagen inválida:', src);
+      res(null);
+      return;
+    }
+    let settled = false;
     const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = () => res(null);
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      res(val);
+    };
+    const timer = setTimeout(() => {
+      logAssetErrorOnce(`timeout:${src}`, '[assets] Tiempo agotado cargando imagen (no bloquea el resto):', src);
+      finish(null);
+    }, 12000);
+    img.onload = () => {
+      const ok = (img.naturalWidth || img.width) > 0 && (img.naturalHeight || img.height) > 0;
+      if (!ok) {
+        logAssetErrorOnce(`empty:${src}`, '[assets] Imagen con dimensiones 0×0:', src);
+        finish(null);
+        return;
+      }
+      finish(img);
+    };
+    img.onerror = () => {
+      logAssetErrorOnce(`err:${src}`, '[assets] No se pudo cargar la imagen (404 o formato inválido):', src);
+      finish(null);
+    };
     img.src = encodeURI(src);
   });
 }
 
 export async function loadAssets(onProgress = () => {}) {
   const jobs = [];
-  const track = (promise, cb) => jobs.push(promise.then(cb));
+  const track = (promise, cb) => jobs.push(
+    promise
+      .then((img) => { try { cb(img); } catch (e) { console.error('[assets] Error registrando asset:', e); } })
+      .catch((e) => { console.error('[assets] Fallo inesperado en carga de asset:', e); }),
+  );
 
-  // 1. Fondos reales
+  // 1. Fondos reales existentes en disco (sin carga dinámica por fecha inexistente)
   for (const [key, val] of Object.entries(CONFIG.fondos)) {
     if (typeof val === 'string') {
       track(loadImg(val), (i) => { if (i) store.fondos[key] = i; });
     }
   }
-  track(loadImg(CONFIG.fondos.delDia(todayStr())), (i) => { if (i) store.fondos.hoy = i; });
 
   // 2. Fotos Polaroid (anillo, suki)
   for (const [key, src] of Object.entries(CONFIG.fotos)) {
@@ -48,7 +101,12 @@ export async function loadAssets(onProgress = () => {}) {
 
   // 3. Spritesheets principales (matias_casual, hannah_casual, matias_dios_griego, hannah_diosa_griega, gato_suki, npcs)
   for (const [key, src] of Object.entries(CONFIG.sprites)) {
-    track(loadImg(src), (i) => { if (i) store.sprites[key] = i; });
+    if (typeof src === 'string' && src.length > 0) {
+      track(loadImg(src), (i) => { if (i) store.sprites[key] = i; });
+    }
+  }
+  if (typeof SPECIAL_ASSETS.hannah_sentada_triste === 'string' && SPECIAL_ASSETS.hannah_sentada_triste.length > 0 && !CONFIG.sprites.hannah_sentada_triste) {
+    track(loadImg(SPECIAL_ASSETS.hannah_sentada_triste), (i) => { if (i) store.sprites.hannah_sentada_triste = i; });
   }
 
   // 4. Retratos faciales HD
@@ -72,10 +130,19 @@ export async function loadAssets(onProgress = () => {}) {
     track(loadImg(g.src), (i) => { if (i) store.prendasGriegas[g.id] = i; });
   }
 
+  // 7. Hojas transparentes de cajas y obstáculos (Mudanza, Misión 9 y Misión 11)
+  for (const [key, src] of Object.entries(CONFIG.hojasObstaculos || {})) {
+    track(loadImg(src), (i) => { if (i) store.hojasObstaculos[key] = i; });
+  }
+
   let done = 0;
   const total = Math.max(1, jobs.length);
   jobs.forEach((j) => j.then(() => onProgress(++done / total)));
-  await Promise.all(jobs);
+  await Promise.allSettled(jobs);
+  store.loaded = true;
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent('cmh:assets-loaded'));
+  }
 }
 
 export function getBackground(key) {
@@ -83,11 +150,10 @@ export function getBackground(key) {
 }
 
 export function photoImage(key) {
-  if (key === 'hoy') return store.fondos.hoy || store.fondos.atardecer_foto || store.fondos.el_atardecer;
-  if (key === 'atardecer') return store.fondos.atardecer_foto || store.fondos.el_atardecer;
-  if (key === 'crepusculo') return store.fondos.crepusculo_foto || store.fondos.el_atardecer;
-  if (key === 'anillo') return store.fotos.anillo || store.itemsReales.anillo;
-  if (key === 'suki') return store.fotos.suki || store.portraits.suki;
+  if (key === 'hoy' || key === 'atardecer') return store.fondos.el_atardecer || store.fondos.atardecer_foto || null;
+  if (key === 'crepusculo') return store.fondos.crepusculo_foto || store.fondos.el_atardecer || null;
+  if (key === 'anillo') return store.fotos.anillo || store.itemsReales.anillo || null;
+  if (key === 'suki') return store.fotos.suki || store.portraits.suki || null;
   return store.fondos[key] || store.fotos[key] || null;
 }
 
@@ -97,23 +163,17 @@ export function photoURL(key) {
   return img instanceof HTMLImageElement ? img.src : img.toDataURL();
 }
 
-export function getCharacterSheet(who, isGreek = false, isGala = false) {
+export function getCharacterSheet(who, outfitKey = null) {
   if (who === 'matias') {
-    if (isGreek && store.sprites.matias_dios_griego && SPRITE_META.matias_griego) {
+    if (outfitKey === 'matias_dios_griego' && store.sprites.matias_dios_griego && SPRITE_META.matias_griego) {
       return { img: store.sprites.matias_dios_griego, meta: SPRITE_META.matias_griego, isGreek: true };
-    }
-    if (isGala && store.sprites.matias_gala && SPRITE_META.matias_gala) {
-      return { img: store.sprites.matias_gala, meta: SPRITE_META.matias_gala, isGala: true };
     }
     if (store.sprites.matias_casual && SPRITE_META.matias) {
       return { img: store.sprites.matias_casual, meta: SPRITE_META.matias };
     }
   } else if (who === 'hannah') {
-    if (isGreek && store.sprites.hannah_diosa_griega && SPRITE_META.hannah_griego) {
+    if (outfitKey === 'hannah_diosa_griega' && store.sprites.hannah_diosa_griega && SPRITE_META.hannah_griego) {
       return { img: store.sprites.hannah_diosa_griega, meta: SPRITE_META.hannah_griego, isGreek: true };
-    }
-    if (isGala && store.sprites.hannah_gala && SPRITE_META.hannah_gala) {
-      return { img: store.sprites.hannah_gala, meta: SPRITE_META.hannah_gala, isGala: true };
     }
     if (store.sprites.hannah_casual && SPRITE_META.hannah) {
       return { img: store.sprites.hannah_casual, meta: SPRITE_META.hannah };
@@ -136,25 +196,68 @@ export function getNPCSheet() {
   return null;
 }
 
-export function portraitURL(who, expr = 'neutral', isGreek = false, isGala = false) {
+export function portraitURL(who, expr = 'neutral', isGreek = false) {
   if (who === 'suki') return store.portraits.suki ? store.portraits.suki.src : iconURL('kit_suki');
   if (who === 'ramon') return store.portraits.ramon ? store.portraits.ramon.src : iconURL('camion_fletes');
   if (isGreek && ['griego', 'feliz', 'complice', 'neutral'].includes(expr)) {
     const gk = `${who}_griego`;
     if (store.portraits[gk]) return store.portraits[gk].src;
   }
-  if (isGala && ['feliz', 'complice', 'neutral', 'risa', 'guino'].includes(expr)) {
-    const gal = `${who}_gala`;
-    if (store.portraits[gal]) return store.portraits[gal].src;
-  }
   const k = `${who}_${expr}`;
   if (store.portraits[k]) return store.portraits[k].src;
   if (store.portraits[`${who}_neutral`]) return store.portraits[`${who}_neutral`].src;
+  if (store.loaded) {
+    logAssetErrorOnce(`portrait:${who}:${expr}`, `[assets] Retrato no disponible: ${who}_${expr}`);
+  }
   return iconURL('heart');
 }
 
 export function realItemImage(key) {
   return store.itemsReales[key] || store.prendasGriegas[key] || null;
+}
+
+export function isRealItemLoaded(key) {
+  const img = store.itemsReales[key] || store.prendasGriegas[key];
+  return !!(img && (img.naturalWidth || img.width) > 0 && (img.naturalHeight || img.height) > 0);
+}
+
+export function getObstacleSprite(sheetKey, spriteKey) {
+  const img = store.hojasObstaculos[sheetKey];
+  const rect = CONFIG.obstaculosRects?.[sheetKey]?.[spriteKey];
+  if (!img || !rect || (img.naturalWidth || img.width) <= 0) return null;
+  const [sx, sy, sw, sh] = rect;
+  if (sw <= 0 || sh <= 0) return null;
+  return { img, sx, sy, sw, sh };
+}
+
+export function getShelterCatFrame(colorId, frameIdx = 0) {
+  const img = store.hojasObstaculos.gatitos;
+  const frames = CONFIG.gatitosRefugioFrames?.[colorId];
+  if (!img || !frames || !frames.length || (img.naturalWidth || img.width) <= 0) return null;
+  const [sx, sy, sw, sh] = frames[Math.abs(Math.floor(frameIdx)) % frames.length];
+  return sw > 0 && sh > 0 ? { img, sx, sy, sw, sh } : null;
+}
+
+export function getPettingCatFrame(colorId, frameIdx = 0) {
+  const img = store.hojasObstaculos.caricias;
+  const frames = CONFIG.cariciasFrames?.[colorId];
+  if (!img || !frames || !frames.length || (img.naturalWidth || img.width) <= 0) return null;
+  const idx = Math.max(0, Math.min(frames.length - 1, Math.floor(frameIdx)));
+  const [sx, sy, sw, sh] = frames[idx];
+  return sw > 0 && sh > 0 ? { img, sx, sy, sw, sh } : null;
+}
+
+export function getPostalImage() {
+  return store.fondos.postal_navidena || null;
+}
+
+export function getSeatedSadHannahSprite() {
+  return store.sprites.hannah_sentada_triste || null;
+}
+
+export function getEpiloguePhoto(key) {
+  const src = SPECIAL_ASSETS[key] || CONFIG.fotos[key] || '';
+  return { img: store.fotos[key] || null, src };
 }
 
 export function itemVisualImage(itemDef) {
@@ -234,6 +337,9 @@ export function iconCanvas(id) {
   const realKey = ICON_TO_REAL[id] || id;
   if (store.itemsReales[realKey]) return store.itemsReales[realKey];
   if (store.prendasGriegas[realKey]) return store.prendasGriegas[realKey];
+  if (store.loaded) {
+    logAssetErrorOnce(`icon:${id}`, `[assets] Ícono no encontrado en store: ${id} (${realKey})`);
+  }
   return fallbackBadgeCanvas();
 }
 
@@ -241,5 +347,8 @@ export function iconURL(id) {
   const realKey = ICON_TO_REAL[id] || id;
   if (store.itemsReales[realKey]) return store.itemsReales[realKey].src;
   if (store.prendasGriegas[realKey]) return store.prendasGriegas[realKey].src;
+  if (store.loaded) {
+    logAssetErrorOnce(`iconURL:${id}`, `[assets] URL de ícono no encontrada en store: ${id} (${realKey})`);
+  }
   return fallbackBadgeCanvas().toDataURL();
 }

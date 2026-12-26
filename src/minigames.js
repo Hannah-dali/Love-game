@@ -10,12 +10,12 @@
 // 7. Mostrador del Kiosco "El Faro"
 // ============================================================================
 
-import { overlay, esc } from './ui.js';
+import { overlay, esc } from './ui.js?v=7';
 import { sfx } from './audio.js';
-import { photoURL, iconURL, realItemImage } from './assets.js';
-import { state, has, save, addClue, emit } from './state.js';
-import { ACTION_KEYS } from './input.js';
-import { FRAGMENTOS, LETTER_PROMPTS } from './data/dialogues.js';
+import { photoURL, iconURL, realItemImage } from './assets.js?v=7';
+import { state, wasCollected, save, addClue, emit } from './state.js?v=7';
+import { ACTION_KEYS } from './input.js?v=7';
+import { FRAGMENTOS, LETTER_PROMPTS } from './data/dialogues.js?v=7';
 
 const isAction = (e) => ACTION_KEYS.includes(e.code);
 const $ = (s, r) => r.querySelector(s);
@@ -393,10 +393,10 @@ export function breath({
 // ======================= 5. Visor de Puzzle: 7 Sobres Negros =======================
 export function puzzle() {
   return new Promise((resolve) => {
-    const owned = FRAGMENTOS.map((f, i) => ({ i, f })).filter((p) => has('sobre' + (p.i + 1)));
+    const owned = FRAGMENTOS.map((f, i) => ({ i, f })).filter((p) => wasCollected('sobre' + (p.i + 1)));
     let order = (state.puzzleOrder || []).filter((i) => owned.some((p) => p.i === i));
     const shuffled = [...owned].sort((a, b) => ((a.i * 5 + 3) % 7) - ((b.i * 5 + 3) % 7));
-    const sobreCerradoSrc = realItemImage('sobre_cerrado')?.src || iconURL('sobre');
+    const sobreCerradoSrc = realItemImage('sobres_negros')?.src || iconURL('sobre');
     const sobreAbiertoSrc = realItemImage('sobre_abierto')?.src || sobreCerradoSrc;
 
     const h = overlay({
@@ -492,7 +492,7 @@ export function puzzle() {
       for (let k = owned.length; k < 7; k++) {
         const d = document.createElement('div');
         d.className = 'frag missing';
-        d.textContent = 'Sobre negro pendiente';
+        d.textContent = `Sobre ${k + 1} pendiente — revisá Teléfono > Pistas`;
         pool.appendChild(d);
       }
     };

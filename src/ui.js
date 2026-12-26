@@ -11,16 +11,16 @@
 // ============================================================================
 
 import {
-  state, ITEMS, MOODS, MAX_HEARTS, MAX_PATIENCE, on, sobresCount,
-  greekCounts, hasGreekPiece, toggleGreekAfterM7,
-  addChat, exportSave, importSave, hasSave,
-} from './state.js';
-import { portraitURL, iconURL, photoURL, itemVisualURL } from './assets.js';
-import { sfx, isMuted, setMusicEnabled } from './audio.js';
-import { CONFIG } from './data/config.js';
-import { BROKEN_HEART_TEXTS } from './data/dialogues.js';
-import { ACTION_KEYS } from './input.js';
-import { W, H } from './renderer.js';
+  state, save, ITEMS, MOODS, MAX_HEARTS, MAX_PATIENCE, on, sobresCount,
+  greekCounts, hasGreekPiece, resolveCharacterOutfit, isMissionSevenId,
+  addChat, exportSave, importSave, hasSave, markCompleted,
+} from './state.js?v=9';
+import { portraitURL, iconURL, photoURL, itemVisualURL, getPostalImage, getEpiloguePhoto, POSTAL_NAVIDENA_SRC } from './assets.js?v=10';
+import { sfx, isMuted, setMusicEnabled } from './audio.js?v=10';
+import { CONFIG } from './data/config.js?v=10';
+import { BROKEN_HEART_TEXTS, EPILOGUE_LETTER_TEXT } from './data/dialogues.js?v=10';
+import { ACTION_KEYS, isTypingTarget } from './input.js?v=9';
+import { W, H } from './renderer.js?v=9';
 
 const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,7 +42,7 @@ const SPEAKERS = {
   mp: { name: 'Matías (pensando)', who: 'matias', def: 'calma', think: true },
   h: { name: 'Hannah', who: 'hannah', def: 'feliz' },
   n: { name: '', narr: true },
-  lu: { name: CONFIG.amiga, icon: 'phone' },
+  lu: { name: 'Amiga', icon: 'phone' },
   kiosco: { name: 'Kiosquero (El Faro)', icon: 'chocolates' },
   ramon: { name: 'Don Ramón (Fletes)', who: 'ramon' },
   sofi: { name: 'Sofi (Refugio Patitas)', icon: 'kit_suki' },
@@ -55,12 +55,13 @@ function resolveSpeaker(spk, expr) {
   if (S.who === 'suki' || S.who === 'ramon') {
     img = portraitURL(S.who);
   } else if (S.who) {
-    const isGreek = S.who === 'matias' ? state.matiasDressedGreek : state.hannahDressedGreek;
+    const outfit = resolveCharacterOutfit(S.who, state.activeMissionId, state);
+    const isGreek = outfit === 'matias_dios_griego' || outfit === 'hannah_diosa_griega';
     let e = expr || S.def;
     if (spk === 'h' && !expr && state.mood !== 'tranquila') {
       e = MOODS[state.mood]?.expr || 'feliz';
     }
-    img = portraitURL(S.who, e, isGreek, sceneIsGala && !isGreek);
+    img = portraitURL(S.who, e, isGreek);
   } else if (S.icon) {
     img = iconURL(S.icon);
   }
@@ -97,18 +98,46 @@ export function initUI() {
   on('bond', updateHUD);
   on('reset', () => { updateHUD(); updateGreekWidget(); });
   on('album', (e) => toast(`Recuerdo guardado en el Álbum: ${e.title}`, 'album'));
+  window.addEventListener('cmh:assets-loaded', () => {
+    updateHUD();
+    updateGreekWidget();
+  });
 }
 
 export function setHudHandler(fn) { hudHandler = fn; }
 export function setSnapshotRenderer(fn) { snapshotFn = fn; }
 export function setGreekActionHandler(fn) { greekActionHandler = fn; }
 export function setCutsceneActive(b) { cutsceneActive = b; }
-export function setSceneContext({ inScene, tempBadge = null, showGreekPanel = false, isGala = false }) {
+export function setSceneContext({ inScene, tempBadge = null, showGreekPanel = false, showKissPanel = false, showShamePanel = false, showEnvelopesPanel = false, showShelterPanel = false, showReadLetterBtn = false, picnicCompact = false, isGala = false }) {
   inSceneMode = !!inScene;
   tempLabel = tempBadge;
   sceneIsGala = !!isGala;
+  const wrap = $('#stage-wrap');
+  if (wrap) wrap.classList.toggle('m4-picnic', !!picnicCompact);
+  const rlb = $('#btn-leer-carta');
+  if (rlb) rlb.hidden = !showReadLetterBtn;
   const gw = $('#greek-widget');
   if (gw) gw.dataset.active = showGreekPanel ? '1' : '0';
+  const kw = $('#kiss-widget');
+  if (kw) {
+    kw.dataset.active = showKissPanel ? '1' : '0';
+    if (!showKissPanel) kw.hidden = true;
+  }
+  const sw = $('#shame-widget');
+  if (sw) {
+    sw.dataset.active = showShamePanel ? '1' : '0';
+    if (!showShamePanel) sw.hidden = true;
+  }
+  const ew = $('#envelopes-widget');
+  if (ew) {
+    ew.dataset.active = showEnvelopesPanel ? '1' : '0';
+    if (!showEnvelopesPanel) ew.hidden = true;
+  }
+  const shw = $('#shelter-widget');
+  if (shw) {
+    shw.dataset.active = showShelterPanel ? '1' : '0';
+    if (!showShelterPanel) shw.hidden = true;
+  }
   updateHUD();
   updateGreekWidget();
 }
@@ -119,6 +148,7 @@ export function isBlocking() {
 
 // ---------- Router de teclado ----------
 export function handleKey(e, type) {
+  if (isTypingTarget(e)) return false;
   if (choiceState) {
     if (type !== 'down') return true;
     const n = choiceState.opts.length;
@@ -319,21 +349,27 @@ export function buildHUD() {
     b.addEventListener('click', () => { sfx('select'); hudHandler(b.dataset.a); });
   });
   $('#btn-mapa').addEventListener('click', () => { sfx('select'); hudHandler('mapa'); });
+  $('#btn-leer-carta')?.addEventListener('click', () => { sfx('page'); hudHandler('leer-carta'); });
   updateHUD();
 }
 
 export function updateHUD() {
   if (!hud || !$('#hearts')) return;
   const recentlyHurt = Date.now() < (state.tempAngryUntil || 0);
-  $('#pfp-m').src = portraitURL('matias', recentlyHurt ? 'nervioso' : 'feliz', state.matiasDressedGreek, sceneIsGala && !state.matiasDressedGreek);
+  const mOutfit = resolveCharacterOutfit('matias', state.activeMissionId, state);
+  const hOutfit = resolveCharacterOutfit('hannah', state.activeMissionId, state);
+  const mGreek = mOutfit === 'matias_dios_griego';
+  const hGreek = hOutfit === 'hannah_diosa_griega';
+
+  $('#pfp-m').src = portraitURL('matias', recentlyHurt ? 'nervioso' : 'feliz', mGreek);
 
   let hExpr = MOODS[state.mood]?.expr || 'feliz';
   if (recentlyHurt) hExpr = 'enojada';
-  $('#pfp-h').src = portraitURL('hannah', hExpr, state.hannahDressedGreek && !recentlyHurt, sceneIsGala && !state.hannahDressedGreek && !recentlyHurt);
+  $('#pfp-h').src = portraitURL('hannah', hExpr, hGreek && !recentlyHurt);
 
   const moodText = recentlyHurt
     ? 'Hannah: Disgustada'
-    : state.hannahDressedGreek
+    : hGreek
       ? 'Hannah: Diosa del Olimpo ✨'
       : `Hannah: ${MOODS[state.mood]?.label || 'Tranquila'}`;
   $('#mood-label').textContent = moodText;
@@ -372,9 +408,20 @@ export function updateHUD() {
     }
   }
 
-  const muteImg = hud.querySelector('[data-a="mute"] img');
-  if (muteImg) muteImg.src = iconURL(isMuted() ? 'sound_off' : 'sound_on');
-  hud.querySelector('[data-a="puzzle"]').hidden = !(sobresCount() > 0 || state.started.m12);
+  const hudIcons = {
+    inventario: 'bag',
+    album: 'album',
+    telefono: 'phone',
+    puzzle: 'puzzle',
+    mute: isMuted() ? 'sound_off' : 'sound_on',
+    menu: 'gear',
+  };
+  for (const [act, iconId] of Object.entries(hudIcons)) {
+    const btnImg = hud.querySelector(`[data-a="${act}"] img`);
+    if (btnImg) btnImg.src = iconURL(iconId);
+  }
+  const puzzleBtn = hud.querySelector('[data-a="puzzle"]');
+  if (puzzleBtn) puzzleBtn.hidden = !(sobresCount() > 0 || state.started.m12);
 }
 
 // ---------- Checklist y Botones Explícitos de Dioses Griegos (Misión 7) ----------
@@ -413,7 +460,7 @@ export function updateGreekWidget() {
           ${state.hannahDressedGreek ? '✔ Hannah vestida' : '🎁 Dar ropa a Hannah'}
         </button>
       </div>
-    ` : `<div class="gk-hint">Faltan prendas: viajá a los nodos con ✦ en el mapa.</div>`}
+    ` : `<div class="gk-hint">Faltan: ${esc([...gc.mMissing, ...gc.hMissing].map((g) => g.nombre).join(', '))}. Viajá a los nodos con ✦.</div>`}
   `;
 
   gw.querySelectorAll('[data-gk]').forEach((btn) => {
@@ -422,6 +469,104 @@ export function updateGreekWidget() {
       greekActionHandler(btn.dataset.gk);
     };
   });
+}
+
+// ---------- Panel de Cobertura, Coartada y Sospecha (Misión 10) ----------
+export function updateKissWidget(data) {
+  const kw = $('#kiss-widget');
+  if (!kw || kw.dataset.active !== '1') {
+    if (kw) kw.hidden = true;
+    return;
+  }
+  kw.hidden = false;
+  const susp = Math.max(0, Math.min(100, data.suspicion || 0));
+  const suspClass = susp >= 70 ? 'high' : susp >= 40 ? 'mid' : 'low';
+  kw.innerHTML = `
+    <div class="kw-title">🤫 Cubrir el departamento (${data.doneCount}/${data.total})</div>
+    <div class="kw-list">
+      ${data.spots.map((s) => `<span class="kw-item ${s.done ? 'done' : ''}">${s.done ? '✔' : '○'} ${esc(s.label)}</span>`).join('')}
+    </div>
+    <div class="kw-alibi ${data.alibiOk ? 'ok' : ''}">
+      Coartada (${esc(data.callerLabel || 'chequeo')}): <b>${data.alibiOk ? '✔ Superada' : 'Pendiente'}</b>
+    </div>
+    <div class="kw-susp">
+      <span>Sospecha: <b>${susp}%</b></span>
+      <div class="kw-bar"><i class="${suspClass}" style="width:${susp}%"></i></div>
+    </div>
+    ${data.alert ? `<div class="kw-alert">${esc(data.alert)}</div>` : ''}
+  `;
+}
+
+// ---------- Medidor de Vergüenza → Risa / Comodidad (Misión 5) ----------
+export function updateShameWidget(data) {
+  const sw = $('#shame-widget');
+  if (!sw || sw.dataset.active !== '1') {
+    if (sw) sw.hidden = true;
+    return;
+  }
+  sw.hidden = false;
+  const laugh = Math.max(0, Math.min(100, Math.round(data.laugh || 0)));
+  const shame = 100 - laugh;
+  sw.innerHTML = `
+    <div class="sw-title">${shame > 0 ? '😳 Hannah: Apenada' : '😄 Hannah: ¡Muerta de risa!'}</div>
+    <div class="sw-row"><span>Vergüenza: <b>${shame}%</b></span><span>Risa: <b>${laugh}%</b></span></div>
+    <div class="kw-bar"><i class="${laugh >= 80 ? 'low' : laugh >= 40 ? 'mid' : 'high'}" style="width:${laugh}%"></i></div>
+    <div class="sw-meta">Detalles: <b>${data.itemsDone || 0}/${data.itemsTotal || 3}</b> · Pose torpe: <b>${data.jokeDone ? '✔' : 'pendiente'}</b></div>
+  `;
+}
+
+// ---------- Panel compacto Sobres: X/7 con número de zona y acceso directo (Misión 12) ----------
+export function updateEnvelopesWidget(data, onJump) {
+  const ew = $('#envelopes-widget');
+  if (!ew || ew.dataset.active !== '1') {
+    if (ew) ew.hidden = true;
+    return;
+  }
+  ew.hidden = false;
+  ew.innerHTML = `
+    <div class="ew-title">✉ Sobres: <b>${data.doneCount}/7</b></div>
+    <div class="ew-list">
+      ${data.items.map((it) => `
+        <div class="ew-row ${it.collected ? 'done' : ''}">
+          <span>${it.collected ? '✔' : '✦'} #${it.num} · ${esc(it.zoneLabel)}</span>
+          ${!it.collected ? `<button type="button" class="ew-go" data-node="${esc(it.zoneNode)}" title="Ir a Zona ${it.zoneNum}">Ir #${it.zoneNum}</button>` : ''}
+        </div>
+      `).join('')}
+    </div>
+  `;
+  ew.querySelectorAll('[data-node]').forEach((btn) => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      sfx('confirm');
+      if (onJump) onJump(btn.dataset.node);
+    };
+  });
+}
+
+// ---------- Indicador del Refugio Patitas (Suki + 1 gatito + botón a Hogar) ----------
+export function updateShelterWidget(data, onGoHome) {
+  const shw = $('#shelter-widget');
+  if (!shw || shw.dataset.active !== '1') {
+    if (shw) shw.hidden = true;
+    return;
+  }
+  shw.hidden = false;
+  const bothOk = !!data.sukiAdopted && !!data.secondCatName;
+  shw.innerHTML = `
+    <div class="shw-title">🐾 Refugio "Patitas"</div>
+    <div class="shw-row">Suki: <b class="${data.sukiAdopted ? 'ok' : ''}">${data.sukiAdopted ? '✓ Adoptada' : '○ Pendiente'}</b></div>
+    <div class="shw-row">Segundo gatito: <b class="${data.secondCatName ? 'ok' : ''}">${data.secondCatName ? `✓ ${esc(data.secondCatName)}` : '○ Elegí uno'}</b></div>
+    <div class="shw-hint">[F] Acariciar gatito · [E] Adoptar / Hablar con Sofi</div>
+    ${bothOk ? '<button type="button" class="btn small-btn" data-go-home="1">🏠 Ir a Hogar</button>' : ''}
+  `;
+  const btn = $('[data-go-home]', shw);
+  if (btn && onGoHome) {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      sfx('confirm');
+      onGoHome();
+    };
+  }
 }
 
 // ---------- Toasts, Objetivo, Prompt ----------
@@ -441,14 +586,24 @@ export function setObjective(text) {
   o.hidden = !text;
 }
 
-export function setPrompt(label, x, y) {
+export function setPrompt(label, x, y, onActivate = null, petLabel = null, onPet = null) {
   const p = $('#prompt');
-  if (!label) { p.hidden = true; return; }
+  if (!label && !petLabel) { p.hidden = true; p.onclick = null; return; }
   p.hidden = false;
-  if (p.dataset.label !== label) {
-    p.innerHTML = `<b>E</b> ${esc(label)}`;
-    p.dataset.label = label;
+  const keySig = `${petLabel || ''}|${label || ''}`;
+  if (p.dataset.label !== keySig) {
+    const parts = [];
+    if (petLabel) parts.push(`<span class="pr-pet" data-pr="pet"><b>F</b> ${esc(petLabel)}</span>`);
+    if (label) parts.push(`<span class="pr-act" data-pr="act"><b>E</b> ${esc(label)}</span>`);
+    p.innerHTML = parts.join(' · ');
+    p.dataset.label = keySig;
   }
+  p.onclick = (e) => {
+    e.stopPropagation();
+    if (e.target.closest('[data-pr="pet"]') && onPet) onPet();
+    else if (onActivate) onActivate();
+    else if (onPet) onPet();
+  };
   p.style.left = Math.round(x) + 'px';
   p.style.top = Math.round(y) + 'px';
 }
@@ -467,10 +622,16 @@ export function setPhoneDot(b) {
   if (d) d.hidden = !b;
 }
 
-export function showChrome({ hud: showHud, mapBtn, touch }) {
+export function showChrome({ hud: showHud, mapBtn, touch, jump = false, pet = false }) {
   hud.hidden = !showHud;
   $('#btn-mapa').hidden = !mapBtn;
-  $('#touch').hidden = !touch;
+  $('#touch').hidden = !touch && !pet;
+  const jb = $('#t-jump');
+  if (jb) jb.hidden = !jump;
+  const pb = $('#t-pet');
+  if (pb) pb.hidden = !pet;
+  const ab = $('#t-act');
+  if (ab) ab.hidden = !!jump;
   if (!showHud) setObjective('');
 }
 
@@ -532,7 +693,7 @@ export function openInventory(initialTab = 'items') {
     html: `
       <div class="tabs">
         <button type="button" data-tab="items">Mochila</button>
-        <button type="button" data-tab="griego">🏛 Prendas Griegas (${greekCounts().mDone + greekCounts().hDone}/8)</button>
+        <button type="button" data-tab="griego">🏛 Prendas Griegas (${greekCounts().mDone + greekCounts().hDone}/${greekCounts().mTotal + greekCounts().hTotal})</button>
       </div>
       <div class="inv-content"></div>`,
   });
@@ -566,7 +727,7 @@ export function openInventory(initialTab = 'items') {
         <div class="row" style="margin-top:12px">
           ${!gc.allCollected
             ? '<p class="muted">Debés juntar todas las prendas de ambos (8/8) para habilitar el cambio de vestuario.</p>'
-            : !state.completed.m7
+            : (!state.completed.m7 && isMissionSevenId(state.activeMissionId))
               ? `
                 <button type="button" class="btn" data-gk-act="matias" ${state.matiasDressedGreek ? 'disabled' : ''}>
                   ${state.matiasDressedGreek ? '✔ Matías ya está vestido' : '✨ Vestirse'}
@@ -575,11 +736,7 @@ export function openInventory(initialTab = 'items') {
                   ${state.hannahDressedGreek ? '✔ Hannah ya tiene su ropa' : '🎁 Dar ropa a Hannah'}
                 </button>
               `
-              : `
-                <button type="button" class="btn" data-toggle-gk="1">
-                  ${state.matiasDressedGreek ? 'Volver a ropa urbana casual' : '🏛 Ponerse ambos los trajes de Dioses Griegos'}
-                </button>
-              `}
+              : '<p class="muted">✔ Recuerdo del Olimpo completado (los trajes griegos se usan exclusivamente en la Misión 7).</p>'}
         </div>`;
 
       box.querySelectorAll('[data-gk-act]').forEach((btn) => {
@@ -589,14 +746,6 @@ export function openInventory(initialTab = 'items') {
           greekActionHandler(who);
         };
       });
-      const tg = $('[data-toggle-gk]', box);
-      if (tg) {
-        tg.onclick = () => {
-          toggleGreekAfterM7(!state.matiasDressedGreek);
-          sfx('sparkle');
-          showTab('griego');
-        };
-      }
       return;
     }
 
@@ -685,12 +834,7 @@ function createAlbumMedia(e) {
   if (e.kind === 'photo') {
     const img = document.createElement('img');
     img.alt = e.title;
-    if (e.photo === 'hoy') {
-      img.src = encodeURI(CONFIG.fondos.delDia(e.fecha));
-      img.onerror = () => { img.onerror = null; img.src = photoURL('atardecer'); };
-    } else {
-      img.src = photoURL(e.photo);
-    }
+    img.src = photoURL(e.photo === 'hoy' ? 'hoy' : e.photo);
     return img;
   }
   const c = document.createElement('canvas');
@@ -1028,6 +1172,296 @@ export function openMenu({ inScene, onMap, onReset, onTitle }) {
       h.close();
       onReset();
     }
+  });
+}
+
+export function showHomeCompletedModal({ onGoChristmas, onBackToMap } = {}) {
+  return new Promise((res) => {
+    sfx('success');
+    const h = overlay({
+      cls: 'small done-card',
+      closable: false,
+      onClose: (action) => res(action || 'christmas'),
+      html: `
+        <div class="done-badge"><img src="${iconURL('heart')}" alt=""></div>
+        <h2>🏠 ¡Hogar completado!</h2>
+        <p>La cama y la comida de <b>${esc(CONFIG.gato.nombre)}</b> ya están listas en su rincón. ¡Se desbloqueó el <b>Nivel de Navidad</b>!</p>
+        <div class="col" style="width:100%">
+          <button class="btn big" type="button" data-hm="xmas">🎄 Ir al Nivel de Navidad</button>
+          <button class="btn ghost" type="button" data-hm="map">🗺 Volver al mapa</button>
+        </div>`,
+    });
+    $('[data-hm="xmas"]', h.body).onclick = () => {
+      sfx('confirm');
+      h.close('christmas');
+      if (onGoChristmas) onGoChristmas();
+    };
+    $('[data-hm="map"]', h.body).onclick = () => {
+      sfx('select');
+      h.close('map');
+      if (onBackToMap) onBackToMap();
+    };
+  });
+}
+
+export function showChristmasCompletedModal(collectedCount) {
+  return new Promise((res) => {
+    sfx('success');
+    const h = overlay({
+      cls: 'small done-card',
+      closable: false,
+      onClose: res,
+      html: `
+        <div class="done-badge"><img src="${iconURL('heart')}" alt=""></div>
+        <h2>⭐ ¡Nivel de Navidad completado!</h2>
+        <p>Recolectaron <b>${collectedCount}</b> recuerdos festivos y la Estrella de Navidad junto a ${esc(CONFIG.gato.nombre)} y su hermanito.</p>
+        <button class="btn big" type="button">🎄 Abrir Postal Navideña</button>`,
+    });
+    $('.btn', h.body).onclick = () => h.close();
+  });
+}
+
+// Carta cálida del Epílogo con foto_final_1 primero y foto_final_2 después (object-fit: contain, scrolleable)
+export function openEpilogueLetter({ onContinue } = {}) {
+  return new Promise((res) => {
+    sfx('page');
+    const photo1 = getEpiloguePhoto('foto_final_1');
+    const photo2 = getEpiloguePhoto('foto_final_2');
+
+    const renderPhotoSlot = (photo, label, caption = '') => {
+      const capHtml = caption ? `<figcaption class="ep-letter-photo-caption">${esc(caption)}</figcaption>` : '';
+      const fallback = `
+        <div class="ep-letter-photo-fallback">
+          <span>✨ ${esc(label)} ✨</span>
+        </div>`;
+      if (!photo.img) {
+        console.warn(`[epilogo_carta] No se encontró la imagen "${label}" en "${photo.src}". Mostrando marco de respaldo.`);
+        return `<figure class="ep-letter-photo-frame">${fallback}${capHtml}</figure>`;
+      }
+      return `
+        <figure class="ep-letter-photo-frame">
+          <img class="ep-letter-img" src="${photo.img.src}" alt="${esc(label)}" data-expected-src="${esc(photo.src)}" data-label="${esc(label)}">
+          ${capHtml}
+        </figure>`;
+    };
+
+    const h = overlay({
+      cls: 'ep-letter-modal',
+      title: '💌 Una carta para vos',
+      closable: false,
+      onClose: (v) => res(v),
+      html: `
+        <div class="ep-letter-scroll">
+          <div class="ep-letter-paper">
+            <div class="ep-letter-text">${esc(EPILOGUE_LETTER_TEXT)}</div>
+          </div>
+          <div class="ep-letter-photos">
+            ${renderPhotoSlot(photo1, 'Recuerdo especial', 'Te amoooo muchoooo')}
+            ${renderPhotoSlot(photo2, 'Nuestra mini familia con Suki')}
+          </div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button type="button" class="btn big" data-letter-continue="1">Continuar</button>
+        </div>`,
+    });
+
+    h.body.querySelectorAll('.ep-letter-img').forEach((imgEl) => {
+      imgEl.onerror = () => {
+        const expected = imgEl.dataset.expectedSrc || '';
+        const lbl = imgEl.dataset.label || 'Recuerdo especial';
+        console.warn(`[epilogo_carta] Falló la carga de "${lbl}" (${expected}). Mostrando marco de respaldo.`);
+        imgEl.outerHTML = `<div class="ep-letter-photo-fallback"><span>✨ ${esc(lbl)} ✨</span></div>`;
+      };
+    });
+
+    $('[data-letter-continue]', h.body).onclick = () => {
+      sfx('confirm');
+      h.close('continue');
+      if (onContinue) onContinue();
+    };
+  });
+}
+
+// Tarjeta del Epílogo para dejar o editar el mensajito / dedicatoria final
+export function openEpilogueMessageCard({ initialText = '', onOpenLetter, onOpenPostcard, onBackToMap } = {}) {
+  return new Promise((res) => {
+    const startEditing = !state.epilogueMessage;
+    const h = overlay({
+      cls: 'ep-msg-card',
+      title: '💌 Dedicatoria final del Epílogo',
+      closable: false,
+      onClose: (val) => res(val),
+      html: `<div class="ep-card-root"></div>`,
+    });
+    const box = $('.ep-card-root', h.body);
+
+    const renderEditor = (prefill) => {
+      box.innerHTML = `
+        <p class="muted">Dejá tu mensajito o dedicatoria especial para cerrar la historia de Matías, Hannah y sus gatitos:</p>
+        <div class="paper-editor-wrap">
+          <textarea id="ep-msg-ta" rows="4" maxlength="600" placeholder="Feliz Navidad, amor. Gracias por cada atardecer, cada mate y cada momento juntos…">${esc(prefill)}</textarea>
+          <div class="letter-meta"><span id="ep-msg-cnt">0 / 600</span><span>Se guarda automáticamente en tu partida</span></div>
+        </div>
+        <p id="ep-msg-warn" class="ep-msg-warn" hidden>Escribí unas palabritas antes de guardar tu mensajito ✨</p>
+        <div class="row" style="margin-top:12px;flex-wrap:wrap">
+          <button type="button" class="btn big" data-save-msg="1">💾 Guardar mensajito</button>
+          ${onOpenLetter ? '<button type="button" class="btn ghost" data-ep-act="letter">💌 Ver carta</button>' : ''}
+          ${state.epilogueMessage ? '<button type="button" class="btn ghost" data-cancel-edit="1">Cancelar edición</button>' : ''}
+        </div>`;
+      const ta = $('#ep-msg-ta', box);
+      const cnt = $('#ep-msg-cnt', box);
+      const warn = $('#ep-msg-warn', box);
+      const sync = () => {
+        cnt.textContent = `${ta.value.length} / 600`;
+        if (ta.value.trim().length > 0) warn.hidden = true;
+      };
+      ta.addEventListener('input', sync);
+      sync();
+      setTimeout(() => ta.focus(), 50);
+
+      $('[data-ep-act="letter"]', box)?.addEventListener('click', () => {
+        sfx('page');
+        h.close('letter');
+        if (onOpenLetter) onOpenLetter();
+      });
+
+      $('[data-cancel-edit]', box)?.addEventListener('click', () => {
+        sfx('select');
+        renderSaved();
+      });
+
+      $('[data-save-msg]', box).onclick = () => {
+        const txt = ta.value.trim();
+        if (!txt) {
+          sfx('soft');
+          warn.hidden = false;
+          ta.focus();
+          return;
+        }
+        state.epilogueMessage = txt;
+        state.epilogueMessageDate = new Date().toISOString().slice(0, 10);
+        markCompleted('ep');
+        save();
+        updateHUD();
+        sfx('sparkle');
+        toast('Mensajito guardado en tu partida', 'heart');
+        renderSaved();
+      };
+    };
+
+    const renderSaved = () => {
+      box.innerHTML = `
+        <p class="muted">✨ Tu dedicatoria del Epílogo quedó guardada:</p>
+        <div class="postal-msg-box">
+          <div>${esc(state.epilogueMessage || '')}</div>
+          <small>Guardado el ${esc(state.epilogueMessageDate || new Date().toISOString().slice(0, 10))}</small>
+        </div>
+        <div class="row" style="margin-top:14px;flex-wrap:wrap">
+          <button type="button" class="btn big" data-ep-act="postal">🎄 Ver Postal Navideña</button>
+          ${onOpenLetter ? '<button type="button" class="btn ghost" data-ep-act="letter">💌 Ver carta</button>' : ''}
+          <button type="button" class="btn ghost" data-ep-act="edit">✏ Editar mensajito</button>
+          <button type="button" class="btn ghost" data-ep-act="map">🗺 Volver al mapa</button>
+        </div>`;
+
+      $('[data-ep-act="letter"]', box)?.addEventListener('click', () => {
+        sfx('page');
+        h.close('letter');
+        if (onOpenLetter) onOpenLetter();
+      });
+      $('[data-ep-act="edit"]', box).onclick = () => {
+        sfx('select');
+        renderEditor(state.epilogueMessage || '');
+      };
+      $('[data-ep-act="postal"]', box).onclick = () => {
+        sfx('confirm');
+        h.close('postal');
+        if (onOpenPostcard) onOpenPostcard();
+      };
+      $('[data-ep-act="map"]', box).onclick = () => {
+        sfx('confirm');
+        h.close('map');
+        if (onBackToMap) onBackToMap();
+      };
+    };
+
+    if (startEditing) renderEditor(initialText || '');
+    else renderSaved();
+  });
+}
+
+// Pantalla dedicada de Postal Navideña (object-fit: contain, nieve suave, sin recortes ni imagen rota)
+export function openChristmasPostcard({ showGoEpilogue = false, onGoEpilogue, onEditMessage, onReplayChristmas, onBackToMap } = {}) {
+  return new Promise((res) => {
+    sfx('success');
+    const postalImg = getPostalImage();
+    const fallbackHTML = `
+      <div class="postal-fallback">
+        <h3>✨ ¡Feliz Navidad, Matías &amp; Hannah! ✨</h3>
+        <p>Junto a ${esc(CONFIG.gato.nombre)} y toda la familia.</p>
+      </div>`;
+    if (!postalImg) {
+      console.warn(`[postal_navidena] Aún no se encontró la imagen en "${POSTAL_NAVIDENA_SRC}". Mostrando tarjeta navideña de respaldo.`);
+    }
+    const hasMsg = !!state.epilogueMessage;
+    const h = overlay({
+      cls: 'postcard-modal',
+      title: '🎄 Nuestra Postal Navideña',
+      closable: false,
+      onClose: (action) => res(action || 'map'),
+      html: `
+        <div class="postal-frame">
+          ${postalImg
+            ? `<img class="postal-img" src="${postalImg.src}" alt="Postal Navideña de Matías y Hannah">`
+            : fallbackHTML}
+          <div class="postal-snow"></div>
+        </div>
+        <div id="postal-msg-wrap" class="postal-msg-box" ${hasMsg ? '' : 'hidden'}>
+          <div id="postal-msg-txt">${esc(state.epilogueMessage || '')}</div>
+          <small>Guardado el ${esc(state.epilogueMessageDate || new Date().toISOString().slice(0, 10))}</small>
+        </div>
+        <div class="row" style="margin-top:14px;flex-wrap:wrap">
+          ${hasMsg ? '<button type="button" class="btn ghost" data-pc="toggle">👁 Ocultar / Ver mensaje</button>' : ''}
+          ${!showGoEpilogue && onEditMessage ? '<button type="button" class="btn ghost" data-pc="edit">✏ Editar mensajito</button>' : ''}
+          <button type="button" class="btn ghost" data-pc="replay">⭐ Rejugar Navidad</button>
+          ${showGoEpilogue
+            ? '<button type="button" class="btn ghost" data-pc="map">🗺 Volver al mapa</button><button type="button" class="btn big" data-pc="epilogue">✨ Ir al Epílogo</button>'
+            : '<button type="button" class="btn big" data-pc="map">🗺 Volver al mapa</button>'}
+        </div>`,
+    });
+
+    const imgEl = $('.postal-img', h.body);
+    if (imgEl) {
+      imgEl.onerror = () => {
+        console.warn(`[postal_navidena] Falló la decodificación de "${POSTAL_NAVIDENA_SRC}". Mostrando respaldo limpio.`);
+        imgEl.outerHTML = fallbackHTML;
+      };
+    }
+
+    const msgWrap = $('#postal-msg-wrap', h.body);
+    $('[data-pc="toggle"]', h.body)?.addEventListener('click', () => {
+      sfx('select');
+      msgWrap.hidden = !msgWrap.hidden;
+    });
+    $('[data-pc="edit"]', h.body)?.addEventListener('click', async () => {
+      sfx('select');
+      h.close('edit');
+      if (onEditMessage) await onEditMessage();
+    });
+    $('[data-pc="replay"]', h.body)?.addEventListener('click', () => {
+      sfx('confirm');
+      h.close('replay');
+      if (onReplayChristmas) onReplayChristmas();
+    });
+    $('[data-pc="epilogue"]', h.body)?.addEventListener('click', () => {
+      sfx('confirm');
+      h.close('epilogue');
+      if (onGoEpilogue) onGoEpilogue();
+    });
+    $('[data-pc="map"]', h.body)?.addEventListener('click', () => {
+      sfx('confirm');
+      h.close('map');
+      if (onBackToMap) onBackToMap();
+    });
   });
 }
 

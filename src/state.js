@@ -5,10 +5,10 @@
 // misión (Corazón Roto) y persistencia en localStorage.
 // ============================================================================
 
-import { CONFIG } from './data/config.js';
+import { CONFIG } from './data/config.js?v=9';
 
 const STORAGE_KEY = 'cronica-matias-hannah-v3';
-export const MAX_HEARTS = 16;
+export const MAX_HEARTS = 17;
 export const MAX_PATIENCE = 3;
 
 export const ITEMS = {
@@ -42,8 +42,17 @@ export const ITEMS = {
   sobre_lacre: { nombre: 'Sobre con lacre de corazón', realImg: 'carta', desc: 'Sobre color crema para guardar la carta.' },
   carta: { nombre: 'Carta para Hannah', realImg: 'carta', desc: 'La carta sincera que Hannah aceptó y guardó.' },
 
-  // Misión 9 — Paseo nocturno
+  // Misión 9 — Paseo nocturno (notas de coraje + rosa blanca)
+  m9_coraje_1: { nombre: 'Nota de coraje (1/3)', desc: 'Un empujoncito al corazón antes de hablar con Hannah.', hidden: true },
+  m9_coraje_2: { nombre: 'Nota de coraje (2/3)', desc: 'Respirar hondo y animarse a ser sincero.', hidden: true },
+  m9_coraje_3: { nombre: 'Nota de coraje (3/3)', desc: 'La certeza de lo que sentís por Hannah.', hidden: true },
   rosa_blanca: { nombre: 'Rosa blanca nocturna', realImg: 'rosa_blanca', desc: 'Un gesto sincero bajo las luces de la calle.' },
+
+  // Misión 11 — Chispas de emoción nocturnas
+  m11_chispa_1: { nombre: 'Chispa de emoción (1/4)', desc: 'El recuerdo vivo de cómo empezó todo.', hidden: true },
+  m11_chispa_2: { nombre: 'Chispa de emoción (2/4)', desc: 'Las risas y la complicidad de cada cita.', hidden: true },
+  m11_chispa_3: { nombre: 'Chispa de emoción (3/4)', desc: 'La ternura del primer beso en el departamento.', hidden: true },
+  m11_chispa_4: { nombre: 'Chispa de emoción (4/4)', desc: 'El latido listo para decirle "te amo".', hidden: true },
 
   // Misión 12 — Propuesta
   anillo: { nombre: 'Anillo de propuesta', realImg: 'anillo', desc: 'Dorado con flores y diamante central para pedirle que sea tu novia.' },
@@ -51,16 +60,40 @@ export const ITEMS = {
   // Acto II — Convivencia, cuidado, mudanza y Suki
   chipitas: { nombre: 'Chipitas calentitas', realImg: 'chipitas', desc: 'Bolsita de chipitas recién salidas para acompañar el mate reparador.' },
   chocolates: { nombre: 'Chocolate con leche y almendras', realImg: 'chocolates', desc: 'El favorito de Hannah para acompañarla en un día triste.' },
-  camion_fletes: { nombre: 'Camión Fletes Don Ramón', realImg: 'camion_fletes', desc: 'Confirmado para llevar toda la mudanza al hogar.' },
-  cama: { nombre: 'Cama de dos plazas', realImg: 'cama', group: 'muebles_mudanza', desc: 'Cama de madera con acolchado lavanda.' },
-  mesa: { nombre: 'Mesa de madera', realImg: 'mesa', group: 'muebles_mudanza', desc: 'Mesa firme para los mates de cada mañana.' },
-  lampara: { nombre: 'Lámpara de pie cálida', realImg: 'lampara', group: 'muebles_mudanza', desc: 'Ilumina el living con luz suave.' },
-  cuadro: { nombre: 'Cuadro del atardecer', realImg: 'cuadro', group: 'muebles_mudanza', desc: 'Aquel primer cielo naranja, enmarcado para el hogar.' },
+  camion_fletes: { nombre: 'Camión Fletes Don Ramón', realImg: 'camion_fletes', desc: 'Don Ramón llegó con el camión para cargar la mudanza de Matías.' },
+  cama: { nombre: 'Cama y colchón de Matías', realImg: 'cama', group: 'muebles_mudanza', desc: 'El colchón y la cama de Matías listos para subir al camión.' },
+  mesa: { nombre: 'Mesa de madera de Matías', realImg: 'mesa', group: 'muebles_mudanza', desc: 'Mesa firme rescatada en la vereda del edificio.' },
+  lampara: { nombre: 'Lámpara de pie de Matías', realImg: 'lampara', group: 'muebles_mudanza', desc: 'Su lámpara cálida para el departamento.' },
+  cuadro: { nombre: 'Cuadro del atardecer', realImg: 'cuadro', group: 'muebles_mudanza', desc: 'Aquel primer cielo naranja enmarcado con cuidado.' },
+  cajas_chicas: { nombre: 'Primeras cajas de Matías', realImg: 'cajas_planta', group: 'muebles_mudanza', desc: 'Las primeras cajas livianas embaladas con ayuda de Hannah.' },
+  cajas_mudanza: { nombre: 'Cajas grandes de libros y ropa', realImg: 'cajas_planta', group: 'muebles_mudanza', desc: 'Las cajas grandes de Matías listas para el camión.' },
   suki_camita: { nombre: 'Camita de Suki', realImg: 'suki_camita', group: 'kit_suki', desc: 'Camita violeta acolchada con patita.' },
   suki_comedero: { nombre: 'Comedero de Suki', realImg: 'suki_comedero', group: 'kit_suki', desc: 'Platito lleno de croquetas ricas.' },
   suki_agua: { nombre: 'Plato de agua de Suki', realImg: 'suki_agua', group: 'kit_suki', desc: 'Agua fresca junto a la ventana.' },
   gato_suki: { nombre: CONFIG.gato.nombre, portraitImg: 'suki', desc: `Gatita ${CONFIG.gato.pelaje}. ${CONFIG.gato.personalidad}.` },
+  gato_naranja: { nombre: 'Gatito Naranja', icon: 'kit_suki', desc: 'Compañero curioso y mimoso adoptado en el Refugio Patitas.' },
+  gato_siames: { nombre: 'Gatito Siamés', icon: 'kit_suki', desc: 'Compañero dulce de ojos azules adoptado en el Refugio Patitas.' },
+  gato_calico: { nombre: 'Gatita Calicó', icon: 'kit_suki', desc: 'Compañera juguetona de tres colores adoptada en el Refugio Patitas.' },
+  gato_gris: { nombre: 'Gatito Gris', icon: 'kit_suki', desc: 'Compañero tranquilo y ronronero adoptado en el Refugio Patitas.' },
 };
+
+// 3 fases progresivas de la mudanza de Matías (2 ítems por fase = 6 ítems totales, 100% dentro de Mudanza)
+export const MOVE_PHASES = [
+  { phase: 1, title: 'Fase 1/3 — Primeras cajas y cuadro', speed: 285, spacing: [450, 530], items: ['cajas_chicas', 'cuadro'] },
+  { phase: 2, title: 'Fase 2/3 — Mesa y lámpara', speed: 325, spacing: [410, 490], items: ['mesa', 'lampara'] },
+  { phase: 3, title: 'Fase 3/3 — Cama y cajas grandes', speed: 360, spacing: [375, 455], items: ['cama', 'cajas_mudanza'] },
+];
+export const REQUIRED_MOVE_ITEMS = MOVE_PHASES.flatMap((p) => p.items);
+export const REQUIRED_HOME_ITEMS = ['suki_camita', 'suki_comedero'];
+export const REQUIRED_M9_ITEMS = ['m9_coraje_1', 'm9_coraje_2', 'm9_coraje_3', 'rosa_blanca'];
+export const REQUIRED_M11_ITEMS = ['m11_chispa_1', 'm11_chispa_2', 'm11_chispa_3', 'm11_chispa_4'];
+export const SHELTER_CAT_COLORS = [
+  { id: 'suki', itemId: 'gato_suki', nombre: 'Suki', obligatorio: true },
+  { id: 'naranja', itemId: 'gato_naranja', nombre: 'Mandarina (Naranja)' },
+  { id: 'siames', itemId: 'gato_siames', nombre: 'Mochi (Siamés)' },
+  { id: 'calico', itemId: 'gato_calico', nombre: 'Canela (Calicó)' },
+  { id: 'gris', itemId: 'gato_gris', nombre: 'Ceniza (Gris)' },
+];
 
 // Registrar dinámicamente ropa_matias (4) y ropa_hannah (4)
 export const GREEK_MATIAS_IDS = CONFIG.vestuarioGriego.matias.map((g) => g.id);
@@ -126,6 +159,17 @@ function createInitialState() {
     puzzleOrder: [],
     puzzleSolved: false,
     sukiAdopted: false,
+    secondCatId: null,
+    pettedCats: {},
+    shelterCompleted: false,
+    homeUnlocked: false,
+    homeCompleted: false,
+    christmasUnlocked: false,
+    christmasCompleted: false,
+    epilogueUnlocked: false,
+    epilogueMessage: '',
+    epilogueMessageDate: '',
+    activeMissionId: null,
     replays: {},
     lastNode: 'm1',
     settings: { muted: false, music: true, touch: 'auto' },
@@ -154,15 +198,159 @@ export function saveNow() {
 export function hasSave() {
   try { return !!localStorage.getItem(STORAGE_KEY); } catch { return false; }
 }
+function normalizeState(parsed) {
+  const base = createInitialState();
+  const s = Object.assign(base, parsed || {});
+  s.settings = Object.assign(base.settings, parsed?.settings || {});
+  s.inventory = s.inventory && typeof s.inventory === 'object' ? { ...s.inventory } : {};
+  s.collectedEver = s.collectedEver && typeof s.collectedEver === 'object' ? { ...s.collectedEver } : {};
+  s.flags = s.flags && typeof s.flags === 'object' ? { ...s.flags } : {};
+  s.completed = s.completed && typeof s.completed === 'object' ? { ...s.completed } : {};
+  s.started = s.started && typeof s.started === 'object' ? { ...s.started } : {};
+  // Sincronizar prendas e ítems existentes en inventario hacia collectedEver (migración de saves viejos)
+  for (const [id, qty] of Object.entries(s.inventory)) {
+    if (qty > 0) s.collectedEver[id] = true;
+  }
+  // Sincronizar flags de vestuario griego viejos o incompletos
+  if (s.matiasDressedGreek) {
+    GREEK_MATIAS_IDS.forEach((id) => { s.collectedEver[id] = true; });
+  }
+  if (s.hannahDressedGreek || s.hannahReceivedGreekClothes) {
+    s.hannahDressedGreek = true;
+    s.hannahReceivedGreekClothes = true;
+    GREEK_HANNAH_IDS.forEach((id) => { s.collectedEver[id] = true; });
+  }
+  // Si el jugador ya completó m7 en un guardado viejo, asegurar todas las prendas registradas
+  if (s.completed.m7) {
+    ALL_GREEK_ITEMS.forEach((g) => { s.collectedEver[g.id] = true; });
+  }
+  // Sincronizar sobres negros 1..7 (incluyendo claves legadas sobre_1..sobre_7)
+  for (let i = 1; i <= 7; i++) {
+    const id = 'sobre' + i;
+    const legacyId = 'sobre_' + i;
+    if (s.inventory[legacyId] > 0) {
+      s.inventory[id] = Math.max(s.inventory[id] || 0, s.inventory[legacyId]);
+      delete s.inventory[legacyId];
+    }
+    if (s.collectedEver[legacyId]) {
+      s.collectedEver[id] = true;
+      delete s.collectedEver[legacyId];
+    }
+    if (s.inventory[id] > 0) s.collectedEver[id] = true;
+  }
+  // Si el puzzle ya estaba resuelto en un save viejo, asegurar consistencia de los 7 sobres
+  if (s.puzzleSolved) {
+    for (let i = 1; i <= 7; i++) s.collectedEver['sobre' + i] = true;
+  }
+  // Limpiar flags viejos de la antigua versión exterior de Misión 10 si existieran
+  delete s.flags['m10.f1'];
+  delete s.flags['m10.f2'];
+  // Normalizar datos viejos de Mudanza dispersa y tramos de M9 / M11 para nunca bloquear saves previos
+  delete s.flags['a3.hunt'];
+  if (Array.isArray(s.clues)) {
+    s.clues = s.clues.filter((c) => !String(c?.id || '').startsWith('a3.'));
+  }
+  if (s.completed.m9) {
+    REQUIRED_M9_ITEMS.forEach((id) => { s.collectedEver[id] = true; });
+  }
+  if (s.completed.m11) {
+    REQUIRED_M11_ITEMS.forEach((id) => { s.collectedEver[id] = true; });
+  }
+  if (s.completed.a3) {
+    [...REQUIRED_MOVE_ITEMS, 'camion_fletes'].forEach((id) => { s.collectedEver[id] = true; });
+  }
+  // REGLA DURA DE VESTIMENTA: fuera de Misión 7 activa, jamás mantener flags de disfraz griego activos
+  if (s.completed.m7 || s.lastNode !== 'm7') {
+    s.matiasDressedGreek = false;
+    s.hannahDressedGreek = false;
+  }
+  // Unificar estado de adopción del Refugio Patitas y migrar alias viejos (gato_suki / adoptedSuki)
+  if (s.adoptedSuki || s.inventory?.gato_suki > 0 || s.collectedEver?.gato_suki) {
+    s.sukiAdopted = true;
+  }
+  delete s.adoptedSuki;
+  if (s.sukiAdopted) {
+    s.collectedEver.gato_suki = true;
+  }
+  if (s.secondCatId && ['naranja', 'siames', 'calico', 'gris'].includes(s.secondCatId)) {
+    s.collectedEver['gato_' + s.secondCatId] = true;
+  } else {
+    s.secondCatId = null;
+  }
+
+  // Cadena estricta: Refugio (a4) → Hogar (casa) → Nivel de Navidad (navidad) → Epílogo (ep)
+  if (s.sukiAdopted && s.secondCatId) {
+    s.shelterCompleted = true;
+    s.homeUnlocked = true;
+    if (!s.completed.a4) s.completed.a4 = Date.now();
+  } else {
+    s.shelterCompleted = false;
+    s.homeUnlocked = false;
+    delete s.completed.a4;
+  }
+
+  const placedBed = !!(s.flags['casa.camita'] || s.flags['a4.camita']);
+  const placedFood = !!(s.flags['casa.comedero'] || s.flags['a4.comedero']);
+  if (s.shelterCompleted && (s.homeCompleted || s.completed.casa || (placedBed && placedFood))) {
+    s.homeCompleted = true;
+    s.flags['casa.camita'] = true;
+    s.flags['casa.comedero'] = true;
+    s.collectedEver.suki_camita = true;
+    s.collectedEver.suki_comedero = true;
+    if (!s.completed.casa) s.completed.casa = Date.now();
+    s.christmasUnlocked = true;
+  } else {
+    // Si Hogar no está completado, Nivel de Navidad y Epílogo permanecen bloqueados (no se saltea Hogar)
+    s.homeCompleted = false;
+    delete s.completed.casa;
+    s.christmasUnlocked = false;
+    s.christmasCompleted = false;
+    delete s.completed.navidad;
+    s.epilogueUnlocked = false;
+    delete s.completed.ep;
+    if (s.shelterCompleted && ['a4', 'navidad', 'ep'].includes(s.lastNode)) {
+      s.lastNode = 'casa';
+    }
+  }
+
+  if (s.homeCompleted && (s.completed.navidad || s.christmasCompleted)) {
+    s.christmasCompleted = true;
+    if (!s.completed.navidad) s.completed.navidad = Date.now();
+    s.epilogueUnlocked = true;
+  } else {
+    // Si Nivel de Navidad no está completado, Epílogo permanece bloqueado
+    s.christmasCompleted = false;
+    delete s.completed.navidad;
+    s.epilogueUnlocked = false;
+    delete s.completed.ep;
+  }
+
+  if (!s.epilogueUnlocked || !s.epilogueMessage) {
+    delete s.completed.ep;
+  }
+  // Actualizar Polaroids existentes en el álbum con las fotos reales por nombre
+  const polaroidUpgrade = {
+    m2: { kind: 'photo', photo: 'polaroid_facu' },
+    m4: { kind: 'photo', photo: 'polaroid_picnic' },
+    a4: { kind: 'photo', photo: 'polaroid_adopcion' },
+  };
+  if (Array.isArray(s.album)) {
+    s.album = s.album.map((entry) => {
+      if (!entry || !entry.id) return entry;
+      if (entry.id.startsWith('a2')) return { ...entry, kind: 'photo', photo: 'polaroid_triste' };
+      if (polaroidUpgrade[entry.id]) return { ...entry, ...polaroidUpgrade[entry.id] };
+      return entry;
+    });
+  }
+  return s;
+}
+
 export function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    const base = createInitialState();
-    state = Object.assign(base, parsed);
-    state.settings = Object.assign(base.settings, parsed.settings || {});
-    state.collectedEver = state.collectedEver || {};
+    state = normalizeState(JSON.parse(raw));
+    saveNow();
     return true;
   } catch (e) {
     console.warn('Guardado inválido, iniciando limpio:', e);
@@ -185,10 +373,7 @@ export function importSave(text) {
   if (!datos || typeof datos !== 'object' || !('completed' in datos)) {
     throw new Error('Archivo de guardado inválido.');
   }
-  const base = createInitialState();
-  state = Object.assign(base, datos);
-  state.settings = Object.assign(base.settings, datos.settings || {});
-  state.collectedEver = state.collectedEver || {};
+  state = normalizeState(datos);
   saveNow();
   emit('reset');
 }
@@ -223,26 +408,32 @@ export function clearCollected(ids = []) {
 
 export function sobresCount() {
   let c = 0;
-  for (let i = 1; i <= 7; i++) if (has('sobre' + i)) c++;
+  for (let i = 1; i <= 7; i++) if (wasCollected('sobre' + i)) c++;
   return c;
 }
 
 // ---------- Vestuario Griego (ropa_matias y ropa_hannah) ----------
 export function hasGreekPiece(id) {
-  if (has(id)) return true;
+  if (wasCollected(id)) return true;
   if (GREEK_MATIAS_IDS.includes(id) && state.matiasDressedGreek) return true;
   if (GREEK_HANNAH_IDS.includes(id) && (state.hannahDressedGreek || state.hannahReceivedGreekClothes)) return true;
   return false;
 }
 export function greekCounts() {
-  const mDone = GREEK_MATIAS_IDS.filter(hasGreekPiece).length;
-  const hDone = GREEK_HANNAH_IDS.filter(hasGreekPiece).length;
+  const mMissing = CONFIG.vestuarioGriego.matias.filter((g) => !hasGreekPiece(g.id));
+  const hMissing = CONFIG.vestuarioGriego.hannah.filter((g) => !hasGreekPiece(g.id));
+  const mTotal = CONFIG.vestuarioGriego.matias.length;
+  const hTotal = CONFIG.vestuarioGriego.hannah.length;
+  const mDone = mTotal - mMissing.length;
+  const hDone = hTotal - hMissing.length;
   return {
     mDone,
-    mTotal: GREEK_MATIAS_IDS.length,
+    mTotal,
     hDone,
-    hTotal: GREEK_HANNAH_IDS.length,
-    allCollected: mDone === GREEK_MATIAS_IDS.length && hDone === GREEK_HANNAH_IDS.length,
+    hTotal,
+    mMissing,
+    hMissing,
+    allCollected: mMissing.length === 0 && hMissing.length === 0,
     bothDressed: !!state.matiasDressedGreek && !!state.hannahDressedGreek,
   };
 }
@@ -261,12 +452,39 @@ export function giveHannahGreekClothes() {
   emit('greek-update', { who: 'hannah' });
   return true;
 }
-export function toggleGreekAfterM7(enable) {
-  if (!state.completed.m7) return;
-  state.matiasDressedGreek = enable;
-  state.hannahDressedGreek = enable;
-  save();
-  emit('greek-update', { who: 'both' });
+export function toggleGreekAfterM7() {
+  // Deshabilitado por regla estricta: los trajes de dioses griegos son exclusivos de la Misión 7.
+  return false;
+}
+
+// ============================================================================
+// FUNCIÓN CENTRALIZADA ÚNICA DE VESTIMENTA (REGLA ESTRICTA E INVIOLABLE):
+// Solo devuelve traje griego si y solo si Number(missionId) === 7 (o 'm7') y
+// el flag de disfraz está activo. En TODOS los demás niveles, lugares, mapa,
+// Mudanza, Refugio Patitas, Nivel de Navidad y Epílogo fuerza *_casual.
+// ============================================================================
+export function isMissionSevenId(missionId) {
+  if (missionId === 7 || missionId === '7' || missionId === 'm7') return true;
+  if (typeof missionId === 'number') return Number(missionId) === 7;
+  return false;
+}
+
+export function resolveCharacterOutfit(character, missionId = state.activeMissionId, st = state) {
+  const isMatias = character === 'matias' || character === 'm' || character === 'mp';
+  if (isMissionSevenId(missionId)) {
+    if (isMatias && st?.matiasDressedGreek) return 'matias_dios_griego';
+    if (!isMatias && st?.hannahDressedGreek) return 'hannah_diosa_griega';
+  }
+  return isMatias ? 'matias_casual' : 'hannah_casual';
+}
+
+export function clearGreekOutfitsOutsideM7(missionId) {
+  if (!isMissionSevenId(missionId) && (state.matiasDressedGreek || state.hannahDressedGreek)) {
+    state.matiasDressedGreek = false;
+    state.hannahDressedGreek = false;
+    save();
+    emit('greek-update', { who: 'both' });
+  }
 }
 
 // ---------- Banderas y progreso ----------
