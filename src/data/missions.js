@@ -147,6 +147,17 @@ export const SNAPS = {
   mudanza_matias: { loc: 'mudanza_calle', time: 'tarde', cam: 0, chars: [{ who: 'matias', x: 675, pose: 'front' }, { who: 'hannah', x: 765, pose: 'front' }] },
   dia_dificil: { loc: 'plaza_costanera', time: 'lluvia', cam: 680, chars: [{ who: 'matias', x: 1295, pose: 'side', dir: 1 }, { who: 'hannah', x: 1360, pose: 'side', dir: -1 }] },
   hogar: { loc: 'hogar', time: 'interior', cam: 0, opts: { amueblado: true }, coupleSprite: 'pareja_mano' },
+  hogar_suki: {
+    loc: 'hogar',
+    time: 'interior',
+    cam: 0,
+    opts: { amueblado: true, rincon: { camita: true, comedero: true, agua: true } },
+    chars: [
+      { who: 'cat', x: 255, dir: 1, sleep: true },
+      { who: 'matias', x: 540, pose: 'front', dir: 1 },
+      { who: 'hannah', x: 660, pose: 'front', dir: -1 },
+    ],
+  },
 };
 
 const hogarOpts = () => ({
@@ -1850,8 +1861,8 @@ export const NODES = [
           id: 'casa',
           title: `El rincón de ${SUKI} en Hogar`,
           caption: `Cama calentita, comida rica y familia completa en nuestro hogar.`,
-          kind: 'photo',
-          photo: 'polaroid_hogar',
+          kind: 'scene',
+          snap: 'hogar_suki',
         });
         ctx.markHomeCompletedOnly();
         await ctx.showHomeWinModal();
@@ -2027,7 +2038,8 @@ export const NODES = [
           title: 'Nuestra Nochebuena',
           caption: `Junto al arbolito con ${SUKI} y toda la familia.`,
           kind: 'photo',
-          photo: 'polaroid_final',
+          photo: 'postal_navidena',
+          fit: 'contain',
         });
         ctx.markChristmasCompletedOnly();
         await ctx.openPostcardAfterChristmas();
@@ -2095,7 +2107,8 @@ export const NODES = [
         title: 'Epílogo en familia',
         caption: 'El cierre cálido de nuestra historia junto al arbolito.',
         kind: 'photo',
-        photo: 'polaroid_final',
+        photo: 'foto_final_2',
+        fit: 'contain',
       });
       ctx.hearts(14);
       await ctx.epilogue();

@@ -43,7 +43,7 @@ export const CONFIG = {
     polaroid_picnic: 'assets/fotos/polaroids/Picnicymate.jpeg',
     polaroid_picnic_mirador: 'assets/fotos/polaroids/Picnic.jpeg',
     polaroid_triste: 'assets/fotos/polaroids/Hannahestatriste.jpeg',
-    polaroid_hogar: 'assets/fotos/polaroids/Hogar.jpeg',
+    polaroid_hogar: 'assets/fondos/Hogar.jpeg',
     polaroid_adopcion: 'assets/fotos/polaroids/Adopcion.jpeg',
     polaroid_final: 'assets/fotos/polaroids/Fotofinal1.jpeg',
     foto_final_1: 'assets/fotos/polaroids/Fotofinal1.jpeg',

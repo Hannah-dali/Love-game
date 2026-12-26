@@ -328,19 +328,35 @@ function normalizeState(parsed) {
   if (!s.epilogueUnlocked || !s.epilogueMessage) {
     delete s.completed.ep;
   }
-  // Actualizar Polaroids existentes en el álbum con las fotos reales por nombre
+  // Actualizar Polaroids existentes en el álbum con las fotos reales sin repeticiones
   const polaroidUpgrade = {
     m2: { kind: 'photo', photo: 'polaroid_facu' },
     m4: { kind: 'photo', photo: 'polaroid_picnic' },
     a4: { kind: 'photo', photo: 'polaroid_adopcion' },
+    casa: { kind: 'scene', snap: 'hogar_suki' },
+    navidad: { kind: 'photo', photo: 'postal_navidena', fit: 'contain' },
+    ep_final: { kind: 'photo', photo: 'foto_final_2', fit: 'contain' },
+    ep_hogar: { id: 'ep_final', title: 'Epílogo en familia', kind: 'photo', photo: 'foto_final_2', fit: 'contain' },
   };
   if (Array.isArray(s.album)) {
-    s.album = s.album.map((entry) => {
-      if (!entry || !entry.id) return entry;
-      if (entry.id.startsWith('a2')) return { ...entry, kind: 'photo', photo: 'polaroid_triste' };
-      if (polaroidUpgrade[entry.id]) return { ...entry, ...polaroidUpgrade[entry.id] };
-      return entry;
-    });
+    const seenIds = new Set();
+    const migrated = [];
+    for (const entry of s.album) {
+      if (!entry || !entry.id) continue;
+      let next = entry;
+      if (entry.id.startsWith('a2')) {
+        next = { ...entry, kind: 'photo', photo: 'polaroid_triste' };
+      } else if (polaroidUpgrade[entry.id]) {
+        const upg = polaroidUpgrade[entry.id];
+        next = { ...entry, ...upg };
+        if (next.kind === 'scene') delete next.photo;
+        if (next.kind === 'photo') delete next.snap;
+      }
+      if (seenIds.has(next.id)) continue;
+      seenIds.add(next.id);
+      migrated.push(next);
+    }
+    s.album = migrated;
   }
   return s;
 }

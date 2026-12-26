@@ -835,6 +835,9 @@ function createAlbumMedia(e) {
     const img = document.createElement('img');
     img.alt = e.title;
     img.src = photoURL(e.photo === 'hoy' ? 'hoy' : e.photo);
+    if (e.fit === 'contain' || e.photo === 'foto_final_2' || e.photo === 'postal_navidena') {
+      img.className = 'fit-contain';
+    }
     return img;
   }
   const c = document.createElement('canvas');
